@@ -1,0 +1,28 @@
+{
+  "name": "website",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "node dev.cjs",
+    "start": "node dev.cjs",
+    "dev:open": "node dev.cjs --open",
+    "test": "node --experimental-vm-modules --test ../tests/*.test.*",
+    "build": "node ../scripts/build-site.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "draco3d": "^1.5.7",
+    "meshoptimizer": "^1.1.1",
+    "sharp": "^0.35.6"
+  },
+  "private": true,
+  "devDependencies": {
+    "three": "0.183.2"
+  }
+}

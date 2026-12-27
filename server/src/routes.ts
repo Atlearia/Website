@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import pool from './db.js';
 import { isValidUUID, validateAttempt } from './validation.js';
 import { getHashedClientIp } from './ipHash.js';
@@ -11,7 +11,7 @@ const router = Router();
 router.post('/register-anon', async (req: Request, res: Response) => {
   try {
     const body = req.body as Record<string, unknown> | undefined;
-    const id = (body?.userId && isValidUUID(body.userId)) ? body.userId : uuidv4();
+    const id = (body?.userId && isValidUUID(body.userId)) ? body.userId : randomUUID();
     const ipHash = getHashedClientIp(req);
     
     await pool.query(
@@ -20,8 +20,8 @@ router.post('/register-anon', async (req: Request, res: Response) => {
       [id, ipHash],
     );
     res.status(201).json({ userId: id });
-  } catch (err) {
-    console.error('register-anon error:', err);
+  } catch {
+    console.error('register-anon error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -57,8 +57,8 @@ router.post('/attempt', async (req: Request, res: Response) => {
     );
 
     res.status(201).json({ ok: true });
-  } catch (err) {
-    console.error('attempt error:', err);
+  } catch {
+    console.error('attempt error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -138,8 +138,8 @@ router.get('/progress', async (req: Request, res: Response) => {
         medianTimeMs: r.medianTimeMs,
       })),
     });
-  } catch (err) {
-    console.error('progress error:', err);
+  } catch {
+    console.error('progress error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -157,79 +157,51 @@ router.post('/session/start', async (req: Request, res: Response) => {
 
     const ipHash = getHashedClientIp(req);
 
+    const sessionId = randomUUID();
     const result = await pool.query(
-      `INSERT INTO sessions (user_id, ip_hash, started_at)
-       VALUES ($1, $2, now())
-       RETURNING id`,
-      [userId, ipHash],
+      `INSERT INTO sessions (user_id, ip_hash, write_token)
+       SELECT id, $2, $3 FROM users WHERE id = $1`,
+      [userId, ipHash, sessionId],
     );
-
-    res.status(201).json({ sessionId: result.rows[0].id });
-  } catch (err) {
-    console.error('session/start error:', err);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// POST /api/session/end — close a session with final stats
-router.post('/session/end', async (req: Request, res: Response) => {
-  try {
-    const body = req.body as Record<string, unknown> | undefined;
-    const sessionId = body?.sessionId;
-    const attempts = typeof body?.attempts === 'number' ? body.attempts : 0;
-    const correct = typeof body?.correct === 'number' ? body.correct : 0;
-    const totalTimeMs = typeof body?.totalTimeMs === 'number' ? body.totalTimeMs : 0;
-
-    if (!sessionId) {
-      res.status(400).json({ error: 'sessionId is required' });
+    if (!result.rowCount) {
+      res.status(404).json({ error: 'Unknown user.' });
       return;
     }
-
-    await pool.query(
-      `UPDATE sessions 
-       SET ended_at = now(),
-           attempts = $2,
-           correct = $3,
-           total_time_ms = $4
-       WHERE id = $1`,
-      [sessionId, attempts, correct, totalTimeMs],
-    );
-
-    res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error('session/end error:', err);
+    res.status(201).json({ sessionId });
+  } catch {
+    console.error('session/start error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-// POST /api/session/update — periodic heartbeat with running stats
-router.post('/session/update', async (req: Request, res: Response) => {
-  try {
-    const body = req.body as Record<string, unknown> | undefined;
-    const sessionId = body?.sessionId;
-    const attempts = typeof body?.attempts === 'number' ? body.attempts : 0;
-    const correct = typeof body?.correct === 'number' ? body.correct : 0;
-    const totalTimeMs = typeof body?.totalTimeMs === 'number' ? body.totalTimeMs : 0;
-
-    if (!sessionId) {
-      res.status(400).json({ error: 'sessionId is required' });
+// Only the client holding the opaque ID returned by /start can update an open session.
+function saveSession(finish: boolean) {
+  return async (req: Request, res: Response) => {
+    const { sessionId, attempts = 0, correct = 0, totalTimeMs = 0 } = req.body ?? {};
+    const counters = [attempts, correct, totalTimeMs];
+    if (!isValidUUID(sessionId) || !counters.every(n => Number.isSafeInteger(n) && n >= 0)
+        || correct > attempts || attempts > 2147483647) {
+      res.status(400).json({ error: 'Invalid session or counters.' });
       return;
     }
-
-    await pool.query(
-      `UPDATE sessions 
-       SET attempts = $2,
-           correct = $3,
-           total_time_ms = $4
-       WHERE id = $1`,
-      [sessionId, attempts, correct, totalTimeMs],
-    );
-
-    res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error('session/update error:', err);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
+    try {
+      const result = await pool.query(
+        `UPDATE sessions SET attempts = $2, correct = $3, total_time_ms = $4,
+         ended_at = CASE WHEN $5 THEN now() ELSE NULL END
+         WHERE write_token = $1 AND ended_at IS NULL`,
+        [sessionId, attempts, correct, totalTimeMs, finish],
+      );
+      if (!result.rowCount) {
+        res.status(404).json({ error: 'No open session.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  };
+}
+router.post('/session/update', saveSession(false));
+router.post('/session/end', saveSession(true));
 
 export default router;

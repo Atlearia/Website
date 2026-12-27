@@ -39,12 +39,7 @@ describe('normalizeIp - IPv6', () => {
     expect(normalizeIp('fe80::1%eth0')).toBe('fe80::1');
   });
 
-  // KNOWN ISSUE: bracketed IPv6 with a zone identifier (e.g. `[fe80::1%eth0]`)
-  // is not normalized correctly because zone-stripping happens before bracket
-  // unwrapping, leaving an orphan `[`. Doesn't appear in real traffic because
-  // bracketed-with-zone-id IPs don't show up in X-Forwarded-For. Left here so
-  // a future fix can flip the order in ipHash.ts and turn `.skip` into `.it`.
-  it.skip('strips zone before bracket processing', () => {
+  it('strips a zone from bracketed IPv6', () => {
     expect(normalizeIp('[fe80::1%eth0]')).toBe('fe80::1');
   });
 });

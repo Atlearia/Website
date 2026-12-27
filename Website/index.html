@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ningye.ca</title>
   <meta name="description" content="ningye.ca">
@@ -15,6 +16,9 @@
   <meta name="twitter:title" content="ningye.ca">
   <meta name="twitter:description" content="ningye.ca">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./entrance.css">
+  <link rel="stylesheet" href="./library/contact.css">
+  <script src="./entrance.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -437,124 +441,62 @@
 
 
 
-    /* coming soon text over the book */
-    #coming-soon {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, calc(-50% - 50px));
-      color: #ffd8a8;
-      font-family: 'Cormorant Garamond', serif;
-      font-size: clamp(1.8rem, 6vw, 4rem);
-      font-style: italic;
-      font-weight: 400;
-      letter-spacing: clamp(2px, 1vw, 6px);
-      text-shadow: 0 0 20px rgba(255, 180, 100, 0.4), 0 0 40px rgba(255, 140, 50, 0.2);
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 1s ease-in-out, visibility 1s ease-in-out;
+    #desk-navigation {
+      position:fixed;inset:0;pointer-events:none;z-index:100;
+    }
+    #desk-navigation :is(button,a) {
+      position:absolute;padding:0;pointer-events:auto;
+      background:transparent;border:0;cursor:pointer;
+      border-radius:4px;transition:background .18s ease;
+      -webkit-tap-highlight-color:transparent;
+    }
+    #desk-navigation :is(button,a):hover {background:#9e5e1717}
+    #desk-navigation :is(button,a):active {background:#81501e28}
+    #desk-navigation :focus-visible {outline:none}
+    #desk-navigation :focus-visible::after {transform:scaleX(1)}
+    #desk-navigation :is(button,a)::after {
+      content:"";position:absolute;inset:auto 4% 5%;
+      height:2px;background:#573610a6;transform:scaleX(0);
+      transform-origin:left;transition:transform .24s;
+    }
+    #desk-navigation :is(button,a):hover::after {transform:scaleX(1)}
+    @media(prefers-reduced-motion:reduce){
+      #desk-navigation :is(button,a)::after {transition:none}
+    }
+    .desk-grips {
+      position: fixed;
+      inset: 0;
+      z-index: 101;
       pointer-events: none;
-      z-index: 100;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0;
-      width: 90vw;
-      text-align: center;
     }
-
-    #coming-soon.visible {
-      opacity: 1;
-      visibility: visible;
+    .desk-grips[hidden], .desk-grip[hidden] { display: none; }
+    .desk-spread-status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .desk-grip {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border: 0;
+      padding: 0;
+      appearance: none;
+      background: transparent;
       pointer-events: auto;
+      touch-action: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      cursor: grab;
     }
-
-    .coming-soon-subtitle {
-      font-family: 'Inter', sans-serif;
-      font-size: clamp(0.7rem, 2.5vw, 0.95rem);
-      font-style: normal;
-      font-weight: 300;
-      letter-spacing: 2px;
-      color: #ffd8a8;
-      text-shadow: 0 0 20px rgba(255, 180, 100, 0.4), 0 0 40px rgba(255, 140, 50, 0.2);
-      margin-top: 12px;
-      text-transform: none;
+    .desk-grip:focus-visible {
+      outline: 2px solid #ffdf99;
+      outline-offset: -4px;
+      border-radius: 8px;
     }
-
-    .coming-soon-buttons {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0;
-      margin-top: 20px;
-    }
-
-    /* secondary row: CV + Github */
-    .cs-row-secondary {
-      display: flex;
-      gap: clamp(24px, 6vw, 56px);
-      margin-bottom: 18px;
-    }
-
-    .cs-btn {
-      padding: 10px clamp(20px, 5vw, 36px);
-      font-family: 'Cormorant Garamond', serif;
-      font-size: clamp(13px, 2.5vw, 15px);
-      font-weight: 600;
-      font-style: normal;
-      letter-spacing: 3px;
-      text-transform: uppercase;
-      text-decoration: none;
-      border: 1.5px solid rgba(90, 55, 20, 0.5);
-      border-radius: 4px;
-      background: rgba(60, 35, 10, 0.35);
-      color: #f5dbb5;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.15),
-        0 2px 8px rgba(30, 15, 0, 0.3);
-    }
-
-    .cs-btn:hover {
-      background: rgba(80, 45, 10, 0.5);
-      border-color: rgba(200, 150, 60, 0.6);
-      box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.25),
-        0 0 16px rgba(200, 150, 60, 0.25),
-        0 4px 12px rgba(30, 15, 0, 0.3);
-      color: #ffe8c4;
-      transform: translateY(-2px);
-    }
-
-    .cs-btn:active {
-      transform: translateY(0);
-    }
-
-    /* primary action — the book invite */
-    .cs-btn-primary {
-      padding: 14px clamp(36px, 8vw, 56px);
-      font-size: clamp(14px, 2.8vw, 17px);
-      font-style: italic;
-      letter-spacing: 4px;
-      border-color: rgba(180, 130, 50, 0.45);
-      background: rgba(70, 45, 15, 0.45);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 220, 160, 0.12),
-        0 0 24px rgba(200, 150, 60, 0.1),
-        0 4px 16px rgba(30, 15, 0, 0.35);
-    }
-
-    .cs-btn-primary:hover {
-      border-color: rgba(232, 196, 124, 0.55);
-      background: rgba(90, 60, 20, 0.55);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 220, 160, 0.2),
-        0 0 32px rgba(232, 196, 124, 0.18),
-        0 6px 20px rgba(30, 15, 0, 0.4);
-    }
-
+    .desk-grabbing, .desk-grabbing * { cursor: grabbing !important; user-select: none; }
     /* tap prompt for mobile */
     #tap-prompt {
       position: fixed;
@@ -596,14 +538,6 @@
 
     /* ── Mobile overrides ── */
     @media (max-width: 768px) {
-      #coming-soon {
-        transform: translate(-50%, -50%);
-      }
-
-      .cs-btn-primary {
-        padding: 12px clamp(28px, 6vw, 48px);
-      }
-
       .loader-title {
         font-size: 22px;
         letter-spacing: 4px;
@@ -611,288 +545,6 @@
 
       .progress-track {
         width: 180px;
-      }
-    }
-
-    /* ── Guestbook modal ── */
-    #guestbook-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 2000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(12, 8, 4, 0.82);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      opacity: 0;
-      transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    #guestbook-modal.open {
-      display: flex;
-      opacity: 1;
-    }
-
-    .gb-modal-inner {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-      width: 440px;
-      max-width: 92vw;
-      padding: 0;
-      background:
-        linear-gradient(168deg,
-          rgba(58, 42, 28, 0.95) 0%,
-          rgba(38, 26, 16, 0.97) 40%,
-          rgba(28, 18, 10, 0.98) 100%);
-      border: 1px solid rgba(180, 140, 80, 0.18);
-      border-radius: 4px;
-      box-shadow:
-        0 1px 0 rgba(255, 220, 160, 0.06) inset,
-        0 20px 60px rgba(0, 0, 0, 0.6),
-        0 0 100px rgba(180, 120, 40, 0.04);
-      overflow: hidden;
-    }
-
-    /* parchment grain */
-    .gb-modal-inner::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* top decorative border */
-    .gb-header {
-      position: relative;
-      z-index: 1;
-      padding: 32px 36px 20px;
-      text-align: center;
-      border-bottom: 1px solid rgba(180, 140, 80, 0.1);
-    }
-
-    .gb-header::after {
-      content: '✦';
-      display: block;
-      margin-top: 14px;
-      font-size: 8px;
-      letter-spacing: 18px;
-      color: rgba(200, 160, 80, 0.25);
-    }
-
-    .gb-title {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 26px;
-      font-weight: 300;
-      font-style: italic;
-      letter-spacing: 5px;
-      color: #e8c47c;
-      text-shadow:
-        0 0 20px rgba(232, 196, 124, 0.2),
-        0 1px 2px rgba(0, 0, 0, 0.4);
-      text-align: center;
-    }
-
-    .gb-body {
-      position: relative;
-      z-index: 1;
-      padding: 24px 36px 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    .gb-modal-close {
-      position: absolute;
-      top: 14px;
-      right: 14px;
-      width: 28px;
-      height: 28px;
-      border-radius: 2px;
-      border: 1px solid rgba(180, 140, 80, 0.15);
-      background: rgba(40, 28, 16, 0.6);
-      color: rgba(200, 160, 100, 0.5);
-      font-size: 14px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.3s ease;
-      z-index: 10;
-      line-height: 1;
-    }
-
-    .gb-modal-close:hover {
-      color: rgba(232, 196, 124, 0.9);
-      border-color: rgba(180, 140, 80, 0.35);
-      background: rgba(60, 40, 20, 0.8);
-    }
-
-    .gb-field {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .gb-label {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 13px;
-      font-weight: 500;
-      letter-spacing: 2px;
-      text-transform: lowercase;
-      font-variant: small-caps;
-      color: rgba(200, 160, 100, 0.45);
-    }
-
-    .gb-input,
-    .gb-textarea {
-      width: 100%;
-      padding: 12px 16px;
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 16px;
-      font-weight: 400;
-      color: #e8dcc8;
-      background: rgba(255, 240, 210, 0.03);
-      border: none;
-      border-bottom: 1px solid rgba(180, 140, 80, 0.15);
-      border-radius: 0;
-      outline: none;
-      transition: border-color 0.4s ease, background 0.4s ease;
-      letter-spacing: 0.3px;
-    }
-
-    .gb-input:focus,
-    .gb-textarea:focus {
-      border-bottom-color: rgba(232, 196, 124, 0.4);
-      background: rgba(255, 240, 210, 0.05);
-    }
-
-    .gb-input::placeholder,
-    .gb-textarea::placeholder {
-      font-style: italic;
-      color: rgba(200, 170, 120, 0.18);
-    }
-
-    .gb-textarea {
-      resize: none;
-      min-height: 120px;
-      max-height: 200px;
-      line-height: 1.7;
-    }
-
-    .gb-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 4px;
-    }
-
-    .gb-char-count {
-      font-family: 'Inter', sans-serif;
-      font-size: 10px;
-      font-variant-numeric: tabular-nums;
-      color: rgba(200, 160, 100, 0.2);
-      letter-spacing: 0.5px;
-      transition: color 0.3s;
-    }
-
-    .gb-char-count.warn {
-      color: rgba(220, 160, 60, 0.5);
-    }
-
-    .gb-char-count.over {
-      color: rgba(200, 80, 60, 0.6);
-    }
-
-    .gb-send-btn {
-      padding: 11px 32px;
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: 4px;
-      text-transform: uppercase;
-      border: 1px solid rgba(180, 140, 80, 0.3);
-      border-radius: 2px;
-      background: linear-gradient(180deg,
-          rgba(80, 55, 25, 0.5) 0%,
-          rgba(50, 32, 12, 0.6) 100%);
-      color: #e8c47c;
-      cursor: pointer;
-      transition: all 0.35s ease;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 220, 160, 0.1),
-        0 2px 8px rgba(0, 0, 0, 0.3);
-    }
-
-    .gb-send-btn:hover:not(:disabled) {
-      background: linear-gradient(180deg,
-          rgba(100, 70, 30, 0.6) 0%,
-          rgba(65, 42, 15, 0.7) 100%);
-      border-color: rgba(232, 196, 124, 0.45);
-      color: #f5dbb5;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 220, 160, 0.18),
-        0 0 20px rgba(200, 150, 60, 0.15),
-        0 4px 12px rgba(0, 0, 0, 0.3);
-      transform: translateY(-1px);
-    }
-
-    .gb-send-btn:active:not(:disabled) {
-      transform: translateY(0);
-    }
-
-    .gb-send-btn:disabled {
-      opacity: 0.3;
-      cursor: not-allowed;
-    }
-
-    .gb-status {
-      text-align: center;
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 14px;
-      font-weight: 400;
-      font-style: italic;
-      min-height: 20px;
-      transition: opacity 0.4s;
-      letter-spacing: 0.5px;
-    }
-
-    .gb-status.success {
-      color: rgba(180, 210, 140, 0.7);
-    }
-
-    .gb-status.error {
-      color: rgba(200, 100, 80, 0.7);
-    }
-
-    /* bottom ornament */
-    .gb-ornament {
-      text-align: center;
-      padding: 12px 0 20px;
-      font-size: 10px;
-      letter-spacing: 12px;
-      color: rgba(180, 140, 80, 0.12);
-      position: relative;
-      z-index: 1;
-    }
-
-    @media (max-width: 768px) {
-      .gb-header {
-        padding: 24px 20px 16px;
-      }
-
-      .gb-body {
-        padding: 18px 20px 22px;
-      }
-
-      .gb-title {
-        font-size: 22px;
-        letter-spacing: 3px;
       }
     }
 
@@ -1407,20 +1059,20 @@
 
   <!-- Debug coordinate readout -->
   <div id="debug-coords">cam: loading...</div>
-  <button id="record-btn" onclick="startRecording()">● REC 7s</button>
+  <button id="record-btn">● REC 7s</button>
 
-  <button id="log-btn" onclick="openAdminLogin()">📋 LOG</button>
+  <button id="log-btn">📋 LOG</button>
 
   <!-- quality tier panel, dev mode only -->
   <div id="quality-panel">
     <div class="qp-title">quality tier</div>
     <div class="qp-info" id="qp-info">detecting...</div>
     <div class="qp-tiers">
-      <button class="qp-tier-btn" data-tier="0" onclick="setQualityTier(0)">OFF</button>
-      <button class="qp-tier-btn" data-tier="1" onclick="setQualityTier(1)">LOW</button>
-      <button class="qp-tier-btn" data-tier="2" onclick="setQualityTier(2)">MID</button>
-      <button class="qp-tier-btn" data-tier="3" onclick="setQualityTier(3)">HIGH</button>
-      <button class="qp-tier-btn ultra" data-tier="4" onclick="setQualityTier(4)">ULTRA</button>
+      <button class="qp-tier-btn" data-tier="0">OFF</button>
+      <button class="qp-tier-btn" data-tier="1">LOW</button>
+      <button class="qp-tier-btn" data-tier="2">MID</button>
+      <button class="qp-tier-btn" data-tier="3">HIGH</button>
+      <button class="qp-tier-btn ultra" data-tier="4">ULTRA</button>
     </div>
     <div class="qp-auto-label" id="qp-auto-label"></div>
     <div class="qp-current" id="qp-current"></div>
@@ -1436,62 +1088,40 @@
   <!-- Tap prompt for mobile -->
   <div id="tap-prompt">Tap to enter</div>
 
-  <!-- Book writing overlay -->
-  <div id="coming-soon">
-    <span>Coming soon!</span>
-    <div class="coming-soon-subtitle">Meanwhile...</div>
-    <div class="coming-soon-buttons">
-      <div class="cs-row-secondary">
-        <button class="cs-btn" id="cv-btn" type="button" style="margin-left: 20px;">CV</button>
-        <a class="cs-btn cs-btn-github" href="https://github.com/Atlearia" target="_blank" rel="noopener noreferrer"
-          style="margin-left: 70px;">Github</a>
-      </div>
-      <button class="cs-btn cs-btn-primary" id="guestbook-btn" onclick="openGuestbook()">Write to me</button>
-    </div>
-  </div>
+  <nav id="desk-navigation" aria-label="Portfolio" hidden></nav>
 
   <!-- Guestbook modal -->
-  <div id="guestbook-modal">
+  <div id="guestbook-modal" role="dialog" aria-modal="true" aria-label="Write to me" hidden>
     <div class="gb-modal-inner">
-      <button class="gb-modal-close" onclick="closeGuestbook()" aria-label="Close">&times;</button>
-
-      <div class="gb-header">
-        <div class="gb-title">Write to me</div>
-      </div>
-
+      <h2 class="gb-title">Write to me</h2>
       <div class="gb-body">
-        <div class="gb-field">
-          <label class="gb-label" for="gb-name">your name</label>
-          <input class="gb-input" type="text" id="gb-name" placeholder="optional" maxlength="50" autocomplete="off">
-        </div>
-        <div class="gb-field">
-          <label class="gb-label" for="gb-email">your email</label>
-          <input class="gb-input" type="email" id="gb-email" placeholder="optional — if you want a reply"
-            maxlength="254" autocomplete="email">
-        </div>
-        <div class="gb-field">
-          <label class="gb-label" for="gb-message">your words</label>
-          <textarea class="gb-textarea" id="gb-message" placeholder="write something..." maxlength="500"></textarea>
-        </div>
+        <label class="gb-field">Name
+          <input id="gb-name" placeholder="Optional" maxlength="50" autocomplete="name">
+        </label>
+        <label class="gb-field">Email
+          <input id="gb-email" type="text" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="For a reply" maxlength="254" autocomplete="email">
+        </label>
+        <label class="gb-field gb-message">Message
+          <textarea id="gb-message" placeholder="Dear Ning," maxlength="500"></textarea>
+        </label>
         <div class="gb-footer">
+          <button type="button" class="gb-modal-close" aria-label="Close letter" aria-keyshortcuts="Escape">← Back</button>
           <span class="gb-char-count" id="gb-char-count">0 / 500</span>
-          <button class="gb-send-btn" id="gb-send" onclick="sendGuestbook()">Send</button>
+          <span class="gb-status" id="gb-status" role="status"></span>
+          <button class="gb-send-btn" id="gb-send">Send →</button>
         </div>
-        <div class="gb-status" id="gb-status"></div>
       </div>
-
-      <div class="gb-ornament">· · ·</div>
     </div>
   </div>
 
   <!-- Admin login modal -->
   <div id="admin-login-modal">
     <div class="admin-login-inner" style="position:relative;">
-      <button class="admin-login-close" onclick="closeAdminLogin()" aria-label="Close">&times;</button>
+      <button class="admin-login-close" aria-label="Close">&times;</button>
       <div class="admin-login-title">admin access</div>
       <input class="admin-login-input" type="text" id="admin-key-input" placeholder="enter admin key" autocomplete="off"
         style="-webkit-text-security: disc;">
-      <button class="admin-login-submit" id="admin-login-submit" onclick="submitAdminLogin()">authenticate</button>
+      <button class="admin-login-submit" id="admin-login-submit">authenticate</button>
       <div class="admin-login-status" id="admin-login-status"></div>
     </div>
   </div>
@@ -1504,7 +1134,7 @@
           <div class="admin-log-title">visitor log</div>
           <div class="admin-log-count" id="admin-log-count"></div>
         </div>
-        <button class="admin-log-close" onclick="closeVisitorLog()" aria-label="Close">&times;</button>
+        <button class="admin-log-close" aria-label="Close">&times;</button>
       </div>
       <div id="admin-log-visitors"></div>
       <div class="admin-log-pagination" id="admin-log-pagination"></div>
@@ -1522,8 +1152,14 @@
 
   <!-- Modal keyboard shortcuts -->
   <script>
-    // esc to close
+    // Keep keyboard focus in the message form until it closes.
     window.addEventListener('keydown', (e) => {
+      if(e.key==='Tab' && document.querySelector('#guestbook-modal.open')){
+        const controls=document.querySelectorAll('#guestbook-modal :is(button,input,textarea):not([disabled])');
+        const first=controls[0],last=controls[controls.length-1];
+        if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+        if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+      }
       if (e.key === 'Escape') {
         closeGuestbook();
         if (typeof closeAdminLogin === 'function') closeAdminLogin();
@@ -1534,38 +1170,54 @@
 
   <!-- Guestbook + Admin handlers -->
   <script>
+    document.querySelector('#record-btn').addEventListener('click', () => startRecording());
+    document.querySelector('#log-btn').addEventListener('click', openAdminLogin);
+    for (const btn of document.querySelectorAll('.qp-tier-btn')) {
+      btn.addEventListener('click', () => window.setQualityTier?.(Number(btn.dataset.tier)));
+    }
+    document.querySelector('.gb-modal-close').addEventListener('click', closeGuestbook);
+    document.querySelector('#gb-send').addEventListener('click', sendGuestbook);
+    document.querySelector('.admin-login-close').addEventListener('click', closeAdminLogin);
+    document.querySelector('#admin-login-submit').addEventListener('click', submitAdminLogin);
+    document.querySelector('.admin-log-close').addEventListener('click', closeVisitorLog);
+    document.querySelector('#admin-log-visitors').addEventListener('click', event => {
+      const toggle = event.target.closest('.visitor-msgs-toggle');
+      if (toggle) return toggleVisitorMessages(event, toggle);
+      const header = event.target.closest('.visitor-card-header');
+      if (header) toggleVisitorCard(header);
+    });
+
     const GB_API = 'https://ningye-api.onrender.com/api/guestbook';
 
     // ── Admin state ──
     // token lives ONLY in JS memory — never persisted to localStorage/cookies.
     // cleared automatically on page unload or when dev-mode is toggled off.
     let __adminToken = null;
+    let loginRequest, logRequest;
 
-    function openGuestbook() {
+    let returnTo, closeTimer;
+    function openGuestbook(onScroll=false) {
       const modal = document.getElementById('guestbook-modal');
-      modal.style.display = 'flex';
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          modal.classList.add('open');
-        });
-      });
-      // reset form
-      document.getElementById('gb-name').value = '';
-      document.getElementById('gb-email').value = '';
-      document.getElementById('gb-message').value = '';
-      document.getElementById('gb-char-count').textContent = '0 / 500';
-      document.getElementById('gb-char-count').className = 'gb-char-count';
-      document.getElementById('gb-status').textContent = '';
-      document.getElementById('gb-status').className = 'gb-status';
-      document.getElementById('gb-send').disabled = false;
+      clearTimeout(closeTimer);
+      returnTo=document.activeElement;
+      modal.classList.toggle('on-scroll',onScroll);
+      modal.hidden=false;
+      modal.inert=false;
+      modal.classList.add('open');
+      document.getElementById('gb-name').focus({preventScroll:true});
     }
 
     function closeGuestbook() {
-      const modal = document.getElementById('guestbook-modal');
+      const modal=document.getElementById('guestbook-modal');
+      if(!modal.classList.contains('open'))return;
       modal.classList.remove('open');
-      setTimeout(() => {
-        modal.style.display = 'none';
-      }, 400);
+      modal.inert=true;
+      const restore=returnTo;
+      closeTimer=setTimeout(()=>{
+        modal.hidden=true;
+        if(modal.classList.contains('on-scroll'))return; // Focus follows the camera back to the ink.
+        if(document.activeElement===document.body)restore?.focus({preventScroll:true});
+      },matchMedia('(prefers-reduced-motion: reduce)').matches?0:540);
     }
 
     // close on backdrop click
@@ -1581,6 +1233,11 @@
       const textarea = document.getElementById('gb-message');
       const counter = document.getElementById('gb-char-count');
       textarea.addEventListener('input', () => {
+        const status=document.getElementById('gb-status');
+        if(status.classList.contains('error')||status.classList.contains('success')){
+          status.textContent='';
+          status.className='gb-status';
+        }
         const len = textarea.value.length;
         counter.textContent = len + ' / 500';
         counter.className = 'gb-char-count' + (len > 480 ? ' over' : len > 400 ? ' warn' : '');
@@ -1595,7 +1252,9 @@
       const sendBtn = document.getElementById('gb-send');
 
       const message = msgEl.value.trim();
+      if (sendBtn.disabled) return;
       if (!message) {
+        msgEl.focus({preventScroll:true});
         statusEl.textContent = 'Please write something first.';
         statusEl.className = 'gb-status error';
         return;
@@ -1604,6 +1263,8 @@
       sendBtn.disabled = true;
       statusEl.textContent = 'Sending...';
       statusEl.className = 'gb-status';
+      const request = new AbortController();
+      const timeout = setTimeout(() => request.abort(), 75000);
 
       try {
         const payload = {
@@ -1613,12 +1274,19 @@
         };
 
         const res = await fetch(GB_API, {
-          method: 'POST',
+          method: 'POST', signal: request.signal, redirect: 'error',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
 
         if (res.ok) {
+          if (msgEl.value.trim() !== payload.message || nameEl.value.trim() !== (payload.name ?? '') ||
+              emailEl.value.trim() !== (payload.email ?? '')) {
+            statusEl.textContent = 'Sent. Your edits are still a draft.';
+            statusEl.className = 'gb-status success';
+            sendBtn.disabled = false;
+            return;
+          }
           statusEl.textContent = 'Sent \u2014 thank you!';
           statusEl.className = 'gb-status success';
           msgEl.value = '';
@@ -1637,37 +1305,49 @@
           statusEl.className = 'gb-status error';
           sendBtn.disabled = false;
         }
-      } catch (err) {
-        // CORS or network failure
-        console.error('[guestbook] network error:', err);
-        statusEl.textContent = 'Could not reach the server. Check your connection.';
+      } catch {
+        statusEl.textContent = request.signal.aborted
+          ? 'Delivery unconfirmed. Your draft is here.'
+          : 'Could not reach Ning. Your draft is here.';
         statusEl.className = 'gb-status error';
         sendBtn.disabled = false;
+      } finally {
+        clearTimeout(timeout);
       }
     }
 
     // ── Admin login modal ──
+    function showAdminPanel(modal) {
+      modal.style.display = 'flex';
+      // Commit the initial opacity so the open transition starts on this frame.
+      modal.getBoundingClientRect();
+      modal.classList.add('open');
+    }
+
+    function hideAdminPanel(modal) {
+      if (!modal.classList.contains('open')) return;
+      modal.classList.remove('open');
+      setTimeout(() => {
+        if (!modal.classList.contains('open')) modal.style.display = 'none';
+      }, 400);
+    }
+
     function openAdminLogin() {
       if (__adminToken) {
         loadVisitorLog();
         return;
       }
-      const modal = document.getElementById('admin-login-modal');
-      modal.style.display = 'flex';
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          modal.classList.add('open');
-          document.getElementById('admin-key-input').focus();
-        });
-      });
+      showAdminPanel(document.getElementById('admin-login-modal'));
+      document.getElementById('admin-key-input').focus();
       document.getElementById('admin-key-input').value = '';
       document.getElementById('admin-login-status').textContent = '';
     }
 
     function closeAdminLogin() {
-      const modal = document.getElementById('admin-login-modal');
-      modal.classList.remove('open');
-      setTimeout(() => { modal.style.display = 'none'; }, 400);
+      loginRequest?.abort();
+      document.getElementById('admin-login-submit').disabled = false;
+      document.getElementById('admin-key-input').value = '';
+      hideAdminPanel(document.getElementById('admin-login-modal'));
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -1695,15 +1375,19 @@
         return;
       }
 
+      if (submitBtn.disabled) return;
+      loginRequest = new AbortController();
+      const {signal} = loginRequest;
       submitBtn.disabled = true;
       statusEl.textContent = 'verifying...';
 
       try {
         const res = await fetch(GB_API + '?limit=1', {
-          method: 'GET',
+          method: 'GET', signal, cache: 'no-store',
           headers: { 'Authorization': 'Bearer ' + key },
         });
 
+        if (signal.aborted) return;
         if (res.ok) {
           __adminToken = key;
           statusEl.textContent = '';
@@ -1718,6 +1402,7 @@
           statusEl.textContent = 'server error (' + res.status + ')';
         }
       } catch (err) {
+        if (signal.aborted) return;
         statusEl.textContent = 'network error';
       }
       submitBtn.disabled = false;
@@ -1730,25 +1415,24 @@
 
     async function loadVisitorLog(offset) {
       if (!__adminToken) { openAdminLogin(); return; }
-      if (offset !== undefined) __logOffset = offset;
+      logRequest?.abort();
+      logRequest = new AbortController();
+      const {signal} = logRequest;
+      __logOffset = offset ?? 0;
 
       const modal = document.getElementById('admin-log-modal');
       const container = document.getElementById('admin-log-visitors');
       const countEl = document.getElementById('admin-log-count');
       const pagEl = document.getElementById('admin-log-pagination');
 
-      modal.style.display = 'flex';
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => { modal.classList.add('open'); });
-      });
-
+      showAdminPanel(modal);
       container.innerHTML = '<div class="admin-log-empty">loading...</div>';
       pagEl.innerHTML = '';
 
       try {
         const res = await fetch(
           VL_API + '?limit=' + __logLimit + '&offset=' + __logOffset,
-          { headers: { 'Authorization': 'Bearer ' + __adminToken } }
+          { headers: { 'Authorization': 'Bearer ' + __adminToken }, signal, cache: 'no-store' }
         );
 
         if (res.status === 401) {
@@ -1765,6 +1449,7 @@
         }
 
         const data = await res.json();
+        if (signal.aborted) return;
         countEl.textContent = data.total + ' unique visitor' + (data.total !== 1 ? 's' : '');
 
         if (data.visitors.length === 0) {
@@ -1778,14 +1463,23 @@
         const currentPage = Math.floor(__logOffset / __logLimit) + 1;
 
         if (totalPages > 1) {
-          pagEl.innerHTML =
-            '<button ' + (__logOffset <= 0 ? 'disabled' : '') +
-            ' onclick="loadVisitorLog(' + Math.max(0, __logOffset - __logLimit) + ')">\u2190 prev</button>' +
-            '<span>' + currentPage + ' / ' + totalPages + '</span>' +
-            '<button ' + (__logOffset + __logLimit >= data.total ? 'disabled' : '') +
-            ' onclick="loadVisitorLog(' + (__logOffset + __logLimit) + ')">next \u2192</button>';
+          const button = (text, offset, disabled) => {
+            const btn = document.createElement('button');
+            btn.textContent = text;
+            btn.disabled = disabled;
+            btn.addEventListener('click', () => loadVisitorLog(offset));
+            return btn;
+          };
+          const pages = document.createElement('span');
+          pages.textContent = currentPage + ' / ' + totalPages;
+          pagEl.replaceChildren(
+            button('← prev', Math.max(0, __logOffset - __logLimit), __logOffset <= 0),
+            pages,
+            button('next →', __logOffset + __logLimit, __logOffset + __logLimit >= data.total)
+          );
         }
       } catch (err) {
+        if (signal.aborted) return;
         console.error('[admin] visitor log error:', err);
         container.innerHTML = '<div class="admin-log-empty">network error</div>';
       }
@@ -1810,7 +1504,7 @@
     }
 
     function renderVisitorCard(v) {
-      var loc = [v.location.city, v.location.region, v.location.country].filter(Boolean).join(', ');
+      var loc = [v.location?.city, v.location?.region, v.location?.country].filter(Boolean).join(', ');
       var locLine = loc ? '<div class="visitor-location">' + escapeHtml(loc) + '</div>' : '';
       var msgBadge = v.messages.length > 0
         ? '<span class="visitor-badge has-msg">' + v.messages.length + ' msg' + (v.messages.length > 1 ? 's' : '') + '</span>' : '';
@@ -1826,11 +1520,11 @@
       if (hw.webglVersion) hwFields.push(vField('webgl', 'v' + hw.webglVersion));
 
       var locFields = [];
-      if (v.location.city) locFields.push(vField('city', v.location.city));
-      if (v.location.region) locFields.push(vField('region', v.location.region));
-      if (v.location.country) locFields.push(vField('country', v.location.country));
-      if (v.location.timezone) locFields.push(vField('tz', v.location.timezone));
-      if (v.location.isp) locFields.push(vField('isp', v.location.isp));
+      if (v.location?.city) locFields.push(vField('city', v.location.city));
+      if (v.location?.region) locFields.push(vField('region', v.location.region));
+      if (v.location?.country) locFields.push(vField('country', v.location.country));
+      if (v.location?.timezone) locFields.push(vField('tz', v.location.timezone));
+      if (v.location?.isp) locFields.push(vField('isp', v.location.isp));
 
       var msgItems = v.messages.map(function (m) {
         var emailLine = m.email ? '<div class="visitor-msg-email">' + escapeHtml(m.email) + '</div>' : '';
@@ -1846,7 +1540,7 @@
         msgsSection =
           '<div class="visitor-section"><div class="visitor-section-title">messages</div>' +
             '<div class="visitor-msgs-wrap">' +
-              '<button type="button" class="visitor-msgs-toggle" onclick="toggleVisitorMessages(event, this)">' +
+              '<button type="button" class="visitor-msgs-toggle">' +
                 '<span class="chev">\u25B6</span>' + escapeHtml(label) +
               '</button>' +
               '<div class="visitor-msgs-list">' + msgItems + '</div>' +
@@ -1857,9 +1551,9 @@
       var uaLine = v.userAgent
         ? '<div class="visitor-section"><div class="visitor-section-title">user agent</div><div class="visitor-ua">' + escapeHtml(v.userAgent) + '</div></div>' : '';
 
-      return '<div class="visitor-card"><div class="visitor-card-header" onclick="toggleVisitorCard(this)"><div>' +
+      return '<div class="visitor-card"><div class="visitor-card-header"><div>' +
         '<div class="visitor-id-row"><span class="visitor-ip">' + escapeHtml(v.ipHash) + '</span>' +
-        '<span class="visitor-badge">' + v.visitCount + ' visit' + (v.visitCount > 1 ? 's' : '') + '</span>' +
+        '<span class="visitor-badge">' + Number(v.visitCount) + ' visit' + (v.visitCount > 1 ? 's' : '') + '</span>' +
         msgBadge + '</div>' + locLine + '</div>' +
         '<div class="visitor-meta-right"><span class="visitor-visits">last: ' + formatDate(v.lastSeen) + '</span>' +
         '<span class="visitor-lastseen">first: ' + formatDate(v.firstSeen) + '</span></div></div>' +
@@ -1884,14 +1578,16 @@
     }
 
     function closeVisitorLog() {
-      var modal = document.getElementById('admin-log-modal');
-      modal.classList.remove('open');
-      setTimeout(function () { modal.style.display = 'none'; }, 400);
+      logRequest?.abort();
+      __adminToken = null;
+      document.getElementById('admin-log-visitors').replaceChildren();
+      hideAdminPanel(document.getElementById('admin-log-modal'));
     }
 
-    // wipe the admin token when the page unloads for security
-    window.addEventListener('beforeunload', function () {
-      __adminToken = null;
+    // Also clear credentials and private content when the page enters the back/forward cache.
+    window.addEventListener('pagehide', () => {
+      closeAdminLogin();
+      closeVisitorLog();
     });
 
   </script>
@@ -2214,39 +1910,36 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "https://unpkg.com/three@0.183.2/build/three.module.js",
-      "three/addons/": "https://unpkg.com/three@0.183.2/examples/jsm/"
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/"
     }
   }
   </script>
 
   <script type="module" id="scene-module">
     try {
+    const LOCAL_MODE = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
     // Catch dependency and startup failures explicitly, without treating errors
     // from unrelated page scripts (including blocked analytics) as fatal.
-    const [THREE, { OrbitControls }, { GLTFLoader }, { DRACOLoader },
-      { SystemPerfTracker, adaptForThreeJS, applyToRenderer }] = await Promise.all([
+    const [THREE, { OrbitControls }, { GLTFLoader }, { DRACOLoader }] = await Promise.all([
       import('three'),
       import('three/addons/controls/OrbitControls.js'),
       import('three/addons/loaders/GLTFLoader.js'),
-      import('three/addons/loaders/DRACOLoader.js'),
-      import('./SystemPerfTracker/perf-tracker.js')
+      import('three/addons/loaders/DRACOLoader.js')
     ]);
 
-    // ── KILL SWITCH ──
-    // set to false to disable automatic quality changes.
-    // the system still runs detection and shows results in the admin panel,
-    // but won't touch the renderer. everything stays at original defaults.
+    // Optional diagnostics must never prevent the scene from loading. In normal
+    // mode no hardware probe or benchmark runs unless adaptive rendering is enabled.
     const ENABLE_ADAPTIVE_QUALITY = false;
-
-    // kick off hardware analysis immediately, it runs in parallel with
-    // the model download so it doesn't add any loading time.
-    // runs even when disabled bc we still want the info for the admin panel.
-    const perfTracker = new SystemPerfTracker({ runBenchmark: true });
-    const perfPromise = perfTracker.analyze().catch(err => {
-      console.warn('perf tracker failed, using defaults:', err);
-      return null;
-    });
+    let diagnostics;
+    function analyzeQuality() {
+      return diagnostics ??= import('./SystemPerfTracker/perf-tracker.js')
+        .then(async ({ SystemPerfTracker, adaptForThreeJS, applyToRenderer }) => {
+          const tracker = new SystemPerfTracker({ runBenchmark: true });
+          updatePerfPanel(await tracker.analyze(), adaptForThreeJS, applyToRenderer);
+        })
+        .catch(() => { document.getElementById('qp-auto-label').textContent = 'Diagnostics unavailable'; });
+    }
 
     // dom nodes
     const hintsEl = document.getElementById('controls-hint');
@@ -2362,7 +2055,7 @@
             ffMat.visible = false;
           } else {
             ffMat.visible = true;
-            ffMat.size = preset.fireflyCount >= 400 ? 0.14 : preset.fireflyCount >= 200 ? 0.12 : 0.08;
+            deskFireflySize = preset.fireflyCount >= 400 ? 0.14 : preset.fireflyCount >= 200 ? 0.12 : 0.08;
             ffMat.opacity = preset.fireflyCount >= 400 ? 0.8 : preset.fireflyCount >= 200 ? 0.7 : 0.4;
           }
         }
@@ -2474,6 +2167,7 @@
     const ffGeo = new THREE.BufferGeometry();
     ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPositions, 3));
 
+    let deskFireflySize=.12;
     const ffMat = new THREE.PointsMaterial({
       map: ffTexture,
       size: 0.12,
@@ -2501,7 +2195,9 @@
       }
       ffGeo.attributes.position.needsUpdate = true;
       // kinda hacky but gives it a global flicker
-      ffMat.opacity = 0.5 + Math.sin(elapsed * 1.5) * 0.2;
+      const away=projectGallery?.distanceFromBook??0;
+      ffMat.size=THREE.MathUtils.lerp(deskFireflySize,.035,away);
+      ffMat.opacity=THREE.MathUtils.lerp(.5+Math.sin(elapsed*1.5)*.2,.32,away);
     }
 
     // downscale textures so it doesnt crash mobile browsers bc the glb is huge
@@ -2546,9 +2242,7 @@
 
     // load the giant model
     // shared helper — updates the dev panel with perf results.
-    // called from both perfUiPromise (fires as soon as analysis finishes)
-    // and the gltf callback (fires again once model loads with latest data).
-    function updatePerfPanel(perfResult) {
+    function updatePerfPanel(perfResult, adaptForThreeJS, applyToRenderer) {
       if (!perfResult) {
         document.getElementById('qp-info').textContent = 'detection failed\nusing defaults';
         return;
@@ -2596,109 +2290,29 @@
       );
     }
 
-    // fire the panel as soon as analysis is done — usually before the GLB finishes downloading
-    const perfUiPromise = perfPromise.then(perfResult => {
-      updatePerfPanel(perfResult);
-      return perfResult;
-    });
+    if (ENABLE_ADAPTIVE_QUALITY) analyzeQuality();
 
-    // ── Visitor beacon — two-phase logging ──
-    // Phase 1: fires immediately with whatever is available right now.
-    // no waiting on perf tracker, no waiting on the GLB. if the visitor
-    // closes the tab 500ms in, we still get their entry.
-    //
-    // we also do a fast inline WebGL probe so GPU/vendor land in the DB
-    // even when the perf tracker pipeline fails (rare, but seen on locked-
-    // down browsers and after WebGL context loss).
-    {
-      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-      let quickGpu = null, quickVendor = null, quickWebGL = null;
-      try {
-        const c = document.createElement('canvas');
-        const opts = { powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false };
-        const gl = c.getContext('webgl2', opts) || c.getContext('webgl', opts);
-        if (gl) {
-          quickWebGL = c.getContext('webgl2', opts) ? 2 : 1;
-          const ext = gl.getExtension('WEBGL_debug_renderer_info');
-          if (ext) {
-            quickGpu = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || null;
-            quickVendor = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) || null;
-          }
-          const lose = gl.getExtension('WEBGL_lose_context');
-          if (lose) lose.loseContext();
-        }
-      } catch { /* WebGL blocked, leave nulls and let Phase 2 try again */ }
-
-      const instantPayload = {
-        beacon_phase: 'instant',
-        screenWidth: screen.width || null,
-        screenHeight: screen.height || null,
-        pixelRatio: window.devicePixelRatio || null,
-        colorDepth: screen.colorDepth || null,
-        deviceType: isMobile ? 'mobile' : 'desktop',
-        connection: conn?.effectiveType || null,
-        gpuRenderer: quickGpu,
-        gpuVendor: quickVendor,
-        webglVersion: quickWebGL,
-        deviceMemory: navigator.deviceMemory || null,
-        coreCount: navigator.hardwareConcurrency || null,
-      };
+    // Rendering diagnostics stay in the browser. Count at most one visit per load.
+    if (!LOCAL_MODE && navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl) {
       fetch('https://ningye-api.onrender.com/api/visitor-log', {
         method: 'POST',
+        referrerPolicy: 'no-referrer',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(instantPayload),
-      }).catch(() => { /* network dead or Render down, nothing we can do */ });
+        body: JSON.stringify({ deviceType: isMobile ? 'mobile' : 'desktop' }),
+      }).catch(() => {});
     }
 
-    // Phase 2: fires after perf tracker finishes with full hardware data.
-    // the server merges this into the same visitor row (grouped by ip_hash).
-    perfPromise.then(perfResult => {
-      if (!perfResult) return;
-      const hw = perfResult.hardware || {};
-      const payload = {
-        beacon_phase: 'enriched',
-        gpuRenderer: hw.gpu || null,
-        gpuVendor: hw.vendor || null,
-        deviceMemory: hw.memory || null,
-        coreCount: hw.cores || null,
-        deviceType: hw.deviceType || null,
-        screenWidth: hw.screen?.width || screen.width || null,
-        screenHeight: hw.screen?.height || screen.height || null,
-        pixelRatio: hw.screen?.pixelRatio || window.devicePixelRatio || null,
-        colorDepth: hw.screen?.colorDepth || screen.colorDepth || null,
-        connection: hw.connection?.effectiveType || null,
-        webglVersion: hw.webglVersion || null,
-        batteryLevel: hw.battery?.level ?? null,
-        batteryCharging: hw.battery?.charging ?? null,
-      };
-      fetch('https://ningye-api.onrender.com/api/visitor-log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }).catch(() => { /* silently ignore failures */ });
-    });
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('/draco/');
 
     const gltfLoader = new GLTFLoader();
     gltfLoader.setDRACOLoader(dracoLoader);
 
-    // ── LOCAL_MODE ──
-    const LOCAL_MODE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
-
-    // ── ASSET SOURCE FLAG ──
-    // false = serve GLB from /assets/ (bundled with the repo, deployed to GitHub Pages)
-    // true  = serve GLB from Cloudflare R2 CDN (assets.ningye.ca)
-    // currently false because the R2 cache is serving an old file with no animations
-    const USE_R2_ASSETS = false;
-
-    const MODEL_URL = (!LOCAL_MODE && USE_R2_ASSETS)
-      ? 'https://assets.ningye.ca/Room_optimized.glb'
-      : 'assets/Room_optimized.glb';
-
-
+    const MODEL_URL = 'assets/Room_optimized.glb';
 
     let mixer;
+    let projectGallery;
+    let updateDeskBook;
 
     window.sceneLoader.downloadStarted();
     gltfLoader.load(
@@ -2712,11 +2326,7 @@
 
           // Optional hardware analysis must not hold a loaded scene indefinitely.
           if (ENABLE_ADAPTIVE_QUALITY) {
-            const perfResult = await Promise.race([
-              perfPromise,
-              new Promise(resolve => setTimeout(() => resolve(null), 5000))
-            ]);
-            if (perfResult) updatePerfPanel(perfResult);
+            await Promise.race([analyzeQuality(), new Promise(resolve => setTimeout(resolve, 5000))]);
           }
 
           // crunch textures using the (possibly updated) MAX_TEX limit
@@ -2745,6 +2355,36 @@
 
           scene.add(model);
 
+          await import('./desk-book.js')
+            .then(({installDeskBook}) => installDeskBook(gltf, camera, renderer, section=>projectGallery.enter(section==='projects'?'bookshelf':'contact')))
+            .then(update => { updateDeskBook = update; })
+            .catch(error => console.warn('Desk book pages could not load.', error));
+
+          // The approved library is the site's project view. Deployment remains
+          // a separate step; local previews use this same navigation and code.
+          {
+            const { createProjectGallery } = await import('./project-enchanted-library.js');
+            const params = new URLSearchParams(location.search);
+            const selectedProject = params.has('contact')?'contact':params.get('projects');
+            projectGallery = await createProjectGallery({
+              scene, camera, renderer, controls, loader: gltfLoader,
+              initial: ['bookshelf', 'loom','contact'].includes(selectedProject) ? selectedProject : null,
+              onEnter() {
+                introActive = false;
+                sweepActive = false;
+                sweepTriggered = true;
+                document.getElementById('desk-navigation').hidden=true;
+                hintsEl.classList.remove('visible');
+                window.siteEntrance.arrived();
+              },
+              deskView,
+              onLeave(section) {
+                updateDeskBook?.restore(section==='contact'?'contact':'projects');
+                finishEntrance();
+              }
+            });
+          }
+
           if (gltf.animations && gltf.animations.length > 0) {
             console.log('[ANIM-DEBUG] creating mixer, clip count:', gltf.animations.length);
             mixer = new THREE.AnimationMixer(model);
@@ -2765,7 +2405,7 @@
           if (ENABLE_ADAPTIVE_QUALITY && adaptedQuality) {
             const newCount = adaptedQuality.particles.fireflyCount;
             if (newCount !== FIREFLY_COUNT && SHOW_FIREFLIES) {
-              ffMat.size = newCount > 200 ? 0.12 : 0.08;
+              deskFireflySize = newCount > 200 ? 0.12 : 0.08;
               ffMat.opacity = newCount > 200 ? 0.7 : 0.4;
             }
           }
@@ -2784,31 +2424,25 @@
     // ─── Intro camera dolly ───
     let introActive = false;
     let introT = 0;
-    const INTRO_DURATION = 2.4; // seconds
+    const INTRO_DURATION = 1.8; // seconds
 
     function beginIntroAnimation() {
-      introActive = true;
+      if (projectGallery?.active) return;
+      introActive = !window.siteEntrance.reducedMotion;
       introT = 0;
-
-      // let them skip the intro if they click right away
-      attachSweepListener();
-
-      // show hints/tap prompt after intro
-      setTimeout(() => {
-        if (!sweepActive && !window.__fireBurnActive) {
-          if (isMobile) {
-            document.getElementById('tap-prompt').classList.add('visible');
-          } else {
-            hintsEl.classList.add('visible');
-          }
-        }
-      }, INTRO_DURATION * 1000 + 400);
+      if (!introActive) {
+        camera.position.copy(TARGET_CAM_POS);
+        controls.target.copy(TARGET_LOOK_AT);
+        camera.lookAt(TARGET_LOOK_AT);
+      }
+      window.siteEntrance.mount({ enter: beginSweep, skip: finishEntrance });
     }
 
     // konami code for devmode
     const FORCE_DEV_MODE = false; // set to true when debugging so u dont have to type it out every time
     window.__devMode = FORCE_DEV_MODE;
     if (window.__devMode) {
+      analyzeQuality();
       document.body.classList.add('dev-mode');
     }
 
@@ -2816,7 +2450,7 @@
     const konamiSequence = 'atlearia';
 
     window.addEventListener('keydown', (e) => {
-      // buffer
+      if (e.target.closest?.('input, textarea, [contenteditable]') || e.isComposing) return;
       konamiBuffer += e.key.toLowerCase();
       if (konamiBuffer.length > konamiSequence.length) {
         konamiBuffer = konamiBuffer.substring(konamiBuffer.length - konamiSequence.length);
@@ -2825,6 +2459,7 @@
       if (konamiBuffer === konamiSequence) {
         window.__devMode = !window.__devMode;
         if (window.__devMode) {
+          analyzeQuality();
           document.body.classList.add('dev-mode');
           controls.enabled = true;
           hintsEl.classList.add('visible');
@@ -2835,7 +2470,7 @@
           hintsEl.classList.remove('visible');
           hintsEl.style.display = 'none';
           // wipe admin session when leaving dev mode
-          if (typeof __adminToken !== 'undefined') __adminToken = null;
+          __adminToken = null;
           if (typeof closeAdminLogin === 'function') closeAdminLogin();
           if (typeof closeVisitorLog === 'function') closeVisitorLog();
         }
@@ -2851,7 +2486,7 @@
     const _camDir = new THREE.Vector3();
 
     window.addEventListener('keydown', (e) => {
-      if (!window.__devMode) return;
+      if (!window.__devMode || e.target.closest?.('input, textarea, [contenteditable]')) return;
       moveKeys[e.key.toLowerCase()] = true;
       if (['w', 'a', 's', 'd', 'q', 'e', ' '].includes(e.key.toLowerCase())) {
         e.preventDefault();
@@ -2895,9 +2530,19 @@
     const INTRO_START = TARGET_CAM_POS.clone().multiplyScalar(1.15);
 
     // sweep vars
-    const SWEEP_CAM_POS = new THREE.Vector3(-0.037, 2.121, 1.028);
-    const SWEEP_TARGET = new THREE.Vector3(-0.037, 0.121, 1.028);
-    const SWEEP_DURATION = 3.0; // seconds
+    const SWEEP_CAM_POS = new THREE.Vector3(-.045,2.121,1.003);
+    const SWEEP_TARGET = new THREE.Vector3(-.045,.121,1.003);
+    const SWEEP_DURATION = 1.9; // seconds
+
+    function deskView() {
+      const span=Math.max(.444,(camera.aspect<.82 ? .55 : .653)/camera.aspect);
+      const fov=THREE.MathUtils.radToDeg(2*Math.atan(span/(2*(SWEEP_CAM_POS.y-.746))));
+      return {position:SWEEP_CAM_POS.toArray(),target:SWEEP_TARGET.toArray(),fov};
+    }
+    function frameDesk(amount=1){
+      camera.fov=THREE.MathUtils.lerp(28,deskView().fov,amount);
+      camera.updateProjectionMatrix();
+    }
 
     let sweepActive = false;
     let sweepT = 0;
@@ -2915,6 +2560,8 @@
     function beginSweep() {
       if (sweepTriggered) return;
       sweepTriggered = true;
+      introActive = false;
+      window.siteEntrance.leaving();
 
       // hide tap prompt
       const tapPrompt = document.getElementById('tap-prompt');
@@ -2928,23 +2575,20 @@
       sweepT = 0;
       controls.enabled = false;
 
-      // trigger fadein early so it feels seamless
-      setTimeout(() => {
-        document.getElementById('coming-soon').classList.add('visible');
-      }, 2500);
+      // The book content fades in near the end of the camera movement.
     }
 
-    // attach listeners
-    function attachSweepListener() {
-      const trigger = () => {
-        beginSweep();
-        window.removeEventListener('click', trigger);
-        window.removeEventListener('touchstart', trigger);
-        window.removeEventListener('keydown', trigger);
-      };
-      window.addEventListener('click', trigger, { once: true });
-      window.addEventListener('touchstart', trigger, { once: true });
-      window.addEventListener('keydown', trigger, { once: true });
+    function finishEntrance() {
+      introActive = false;
+      sweepActive = false;
+      sweepTriggered = true;
+      camera.position.copy(SWEEP_CAM_POS);
+      controls.target.copy(SWEEP_TARGET);
+      camera.lookAt(SWEEP_TARGET);
+      controls.update();
+      controls.enabled = window.__devMode;
+      frameDesk();
+      window.siteEntrance.arrived();
     }
 
     // main loop
@@ -2990,7 +2634,9 @@
         // orbitcontrols forces 0 roll so we gotta smooth it out or it snaps rly bad
         camera.rotation.z *= (1 - t);
 
+        frameDesk(t);
         if (sweepT >= 1) {
+          window.siteEntrance.arrived();
           sweepT = 1;
           sweepActive = false;
           // lock pos
@@ -3003,7 +2649,7 @@
       }
 
       // dont let orbit override animation
-      if (!introActive && !sweepActive) {
+      if (!introActive && !sweepActive && !projectGallery?.active) {
         applyWASD(delta);
         controls.update();
       }
@@ -3011,7 +2657,9 @@
       // woooo fireflies
       if (SHOW_FIREFLIES) updateFireflies(clock.elapsedTime);
 
-      renderer.render(scene, camera);
+      updateDeskBook?.(delta, sweepTriggered && !sweepActive && !projectGallery?.active && !window.__devMode);
+      if (projectGallery) projectGallery.render(delta);
+      else renderer.render(scene, camera);
 
       // debug prints
       const cp = camera.position;
@@ -3039,8 +2687,14 @@
     // resize handler
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
+      if (sweepTriggered && !sweepActive && !projectGallery?.active && !window.__devMode) {
+        frameDesk();
+        camera.position.copy(SWEEP_CAM_POS);
+        camera.lookAt(SWEEP_TARGET);
+      }
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      projectGallery?.resize();
     });
 
     // catch context loss so it doesnt just die silently

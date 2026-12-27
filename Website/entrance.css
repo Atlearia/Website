@@ -1,0 +1,73 @@
+body:not(.dev-mode) #controls-hint, #tap-prompt { display: none; }
+
+.portfolio-entrance {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  color: #f7e8ce;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .8s ease;
+}
+.portfolio-entrance.ready { opacity: 1; }
+.portfolio-entrance.leaving { opacity: 0; transition-duration: .45s; }
+.entrance-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0f0b09ed, #100c0ac4 25%, #100c0a40 49%, transparent 70%);
+}
+.entrance-copy {
+  position: absolute;
+  left: 7.5%;
+  top: 50%;
+  transform: translateY(-40%);
+  width: min(580px, 43vw);
+}
+.entrance-copy h1 {
+  margin: 0 0 22px;
+  font: 400 clamp(54px, 5.7vw, 82px)/1.08 'Cormorant Garamond', serif;
+  letter-spacing: -1.5px;
+}
+.entrance-copy h1 em { font-weight: 400; color: #e4cba4; }
+.entrance-copy p {
+  margin: 0;
+  color: #eee0ca;
+  font: 400 clamp(18px, 1.4vw, 21px)/1.6 'Inter', sans-serif;
+  text-wrap: balance;
+}
+.entrance-prompt {
+  display: block;
+  margin-top: 36px;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: #e4c99d;
+  font: 400 19px/1.6 'Inter', sans-serif;
+  letter-spacing: .2px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color .25s;
+}
+.entrance-prompt:hover { color: #fff0d4; }
+.entrance-prompt:focus-visible { outline: 2px solid #ffe6ad; outline-offset: 6px; border-radius: 2px; }
+.entrance-touch { display: none; }
+.portfolio-entrance.ready h1 { animation: entrance-arrive .9s .5s both cubic-bezier(.2,.65,.3,1); }
+.portfolio-entrance.ready p { animation: entrance-arrive .9s .65s both cubic-bezier(.2,.65,.3,1); }
+.portfolio-entrance.ready .entrance-prompt { animation: entrance-prompt .55s .45s both ease-out; }
+@keyframes entrance-arrive { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes entrance-prompt { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 700px) {
+  .entrance-shade { background: linear-gradient(0deg, #100c0af5, #100c0ad9 28%, #100c0a35 62%, transparent); }
+  .entrance-copy { left: 26px; top: auto; bottom: 10%; transform: none; width: calc(100vw - 52px); }
+  .entrance-copy h1 { font-size: clamp(44px, 12.5vw, 62px); margin-bottom: 16px; }
+  .entrance-copy p { font-size: 18px; max-width: 340px; }
+  .entrance-prompt { margin-top: 28px; }
+}
+@media (pointer: coarse) { .entrance-desktop { display: none; } .entrance-touch { display: inline; } }
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-entrance, .entrance-prompt { transition: none; }
+  .portfolio-entrance.ready .entrance-copy > * { animation: none; }
+}

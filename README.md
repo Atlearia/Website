@@ -1,0 +1,40 @@
+# ningye.ca
+
+The entrance, desk, project library and correspondence stand share one Three.js scene.
+The published site uses exported Blender assets. Updating the project catalogue only requires editing `Website/project-data.mjs`.
+
+## Preview
+
+Use Node 24 and Git LFS. From the repository root, run
+
+```sh
+git lfs pull
+npm --prefix Website ci --ignore-scripts
+npm --prefix Website run dev
+```
+
+Open the root URL printed by the server for the entrance. The library is at `/?projects=bookshelf`, a book at `/?projects=bookshelf&project=guardian-angel`, and the writing desk at `/?contact=1`. The preview server binds to loopback. Local previews skip visitor counts. The Send button targets the live guestbook, so intercept API requests in browser tests.
+
+## Release
+
+```sh
+npm --prefix server ci --ignore-scripts
+npm --prefix server run build
+npm --prefix server test
+npm --prefix server audit
+npm --prefix Website test
+npm --prefix Website audit
+node scripts/build-site.mjs
+```
+
+Use a fresh destination for each build. Pass a path relative to the repository root to choose another output directory. The default is `_site`. The builder verifies the vendored Three.js modules against the lockfile, validates model headers and generates the page's script policy. Add new external scene data and styles to the asset list in `scripts/build-site.mjs`. Development previews, Blender working files and server code stay outside the Pages artifact.
+
+The browser checks in `tests/desk-navigation.mjs` and `tests/writing-quill.mjs` each take a fresh Playwright page and a preview URL. The latter blocks guestbook submissions. The Blender scripts document work on the original local master scenes. Those editable sources and reference studies are separate from the web exports.
+
+GitHub Actions checks the API, applies the schema twice to a disposable PostgreSQL instance and runs the site suite before deploying from `main`. GitHub Pages serves the static site. The Express service deploys separately on Render.
+
+## API
+
+Configure `server/.env` from the example for a local database, or supply environment variables through the hosting platform. Set a random `IP_HASH_KEY`, a separate strong `ADMIN_KEY`, and the exact trusted origins in `CORS_ORIGINS`. Only enable proxy headers behind a trusted ingress that replaces them. Keep database and admin credentials out of the web directory.
+
+The contact form sends a letter only when its author selects Send. Page counts use a keyed address hash, timestamp and coarse device class. Browser tracking preferences suppress the counter. Rendering diagnostics stay in the browser. The legacy session API returns an opaque `sessionId` for updates and completion. Older numeric IDs cannot resume a session.

@@ -35,6 +35,9 @@ CREATE TABLE IF NOT EXISTS sessions (
   total_time_ms BIGINT NOT NULL DEFAULT 0
 );
 
+-- Per-session write capability. Existing numeric IDs remain internal.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS write_token UUID;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_token ON sessions (write_token);
 CREATE INDEX IF NOT EXISTS idx_sessions_ip_hash ON sessions (ip_hash);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions (started_at);

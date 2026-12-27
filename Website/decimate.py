@@ -4,8 +4,9 @@ import numpy as np
 import fast_simplification
 import sys, os
 
-INPUT  = r"C:\Users\ronan\Desktop\ningye.ca\Main\Tree2.glb"
-OUTPUT = r"C:\Users\ronan\Desktop\ningye.ca\Main\Website\Tree2_decimated.glb"
+ROOT = os.path.dirname(os.path.abspath(__file__))
+INPUT = os.path.join(os.path.dirname(ROOT), "Tree2.glb")
+OUTPUT = os.path.join(ROOT, "Tree2_decimated.glb")
 TARGET_RATIO = 0.95  # remove 95% of faces (keep 5%)
 
 print(f"Loading {INPUT}...")

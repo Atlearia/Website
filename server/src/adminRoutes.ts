@@ -1,45 +1,9 @@
-import { Router, type Request, type Response, type NextFunction } from 'express';
-import { timingSafeEqual } from 'node:crypto';
+import { Router, type Request, type Response } from 'express';
+import { adminAuth } from './adminAuth.js';
 import pool from './db.js';
 import { isValidUUID } from './validation.js';
 
 const router = Router();
-
-// constant-time string comparison to avoid timing side channels
-function safeCompare(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    const padded = a.padEnd(b.length, '\0');
-    const bufA = Buffer.from(padded, 'utf-8');
-    const bufB = Buffer.from(b, 'utf-8');
-    timingSafeEqual(bufA, bufB);
-    return false;
-  }
-  return timingSafeEqual(Buffer.from(a, 'utf-8'), Buffer.from(b, 'utf-8'));
-}
-
-// admin auth — requires ADMIN_KEY env, bearer token only (no query strings)
-const adminAuth = (req: Request, res: Response, next: NextFunction): void => {
-  const adminKey = process.env.ADMIN_KEY;
-
-  if (!adminKey) {
-    res.status(503).json({ error: 'Admin unavailable.' });
-    return;
-  }
-
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Unauthorized.' });
-    return;
-  }
-
-  const token = authHeader.slice(7);
-  if (!safeCompare(token, adminKey)) {
-    res.status(401).json({ error: 'Unauthorized.' });
-    return;
-  }
-
-  next();
-};
 
 router.use(adminAuth);
 
@@ -74,16 +38,16 @@ router.get('/stats', async (_req: Request, res: Response) => {
       activeIps24h: row.active_ips_24h,
       attempts24h: row.attempts_24h,
     });
-  } catch (err) {
-    console.error('admin/stats error:', err);
+  } catch {
+    console.error('admin/stats error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // GET /api/admin/users
 router.get('/users', async (req: Request, res: Response) => {
-  const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
-  const offset = parseInt(req.query.offset as string) || 0;
+  const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 100, 1), 500);
+  const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
   try {
     const result = await pool.query(`
@@ -125,16 +89,16 @@ router.get('/users', async (req: Request, res: Response) => {
       limit,
       offset,
     });
-  } catch (err) {
-    console.error('admin/users error:', err);
+  } catch {
+    console.error('admin/users error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // GET /api/admin/users-by-ip — group users by ip hash
 router.get('/users-by-ip', async (req: Request, res: Response) => {
-  const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
-  const offset = parseInt(req.query.offset as string) || 0;
+  const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 100, 1), 500);
+  const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
   try {
     const result = await pool.query(`
@@ -177,16 +141,16 @@ router.get('/users-by-ip', async (req: Request, res: Response) => {
       limit,
       offset,
     });
-  } catch (err) {
-    console.error('admin/users-by-ip error:', err);
+  } catch {
+    console.error('admin/users-by-ip error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // GET /api/admin/attempts — recent attempts across all users
 router.get('/attempts', async (req: Request, res: Response) => {
-  const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
-  const offset = parseInt(req.query.offset as string) || 0;
+  const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 100, 1), 500);
+  const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
   try {
     const result = await pool.query(`
@@ -219,8 +183,8 @@ router.get('/attempts', async (req: Request, res: Response) => {
       limit,
       offset,
     });
-  } catch (err) {
-    console.error('admin/attempts error:', err);
+  } catch {
+    console.error('admin/attempts error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -257,8 +221,8 @@ router.get('/daily', async (_req: Request, res: Response) => {
         accuracy: Number(r.accuracy),
       })),
     });
-  } catch (err) {
-    console.error('admin/daily error:', err);
+  } catch {
+    console.error('admin/daily error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -267,7 +231,7 @@ router.get('/daily', async (_req: Request, res: Response) => {
 router.get('/sessions-by-ip', async (req: Request, res: Response) => {
   const ipHashParam = req.query.ip as string;
   
-  if (!ipHashParam) {
+  if (typeof ipHashParam !== 'string' || !/^[a-f0-9]{12,64}$/.test(ipHashParam)) {
     res.status(400).json({ error: 'ip query param required' });
     return;
   }
@@ -451,8 +415,8 @@ router.get('/sessions-by-ip', async (req: Request, res: Response) => {
         avgTimeMs: Number(s.avg_time_ms),
       })),
     });
-  } catch (err) {
-    console.error('admin/sessions-by-ip error:', err);
+  } catch {
+    console.error('admin/sessions-by-ip error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -475,8 +439,8 @@ router.delete('/user/:userId', async (req: Request, res: Response) => {
     }
 
     res.json({ ok: true });
-  } catch (err) {
-    console.error('admin/delete-user error:', err);
+  } catch {
+    console.error('admin/delete-user error');
     res.status(500).json({ error: 'Internal server error' });
   }
 });

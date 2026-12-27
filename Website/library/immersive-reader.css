@@ -1,0 +1,30 @@
+.immersive-reader{position:fixed;inset:0;z-index:45;pointer-events:none;color:#eee1bf;font-family:Georgia,serif}
+.immersive-reader[hidden]{display:none}
+.folio-actions{position:absolute;inset:0;pointer-events:none}
+.folio-paper-action,.folio-film{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:auto;box-sizing:border-box}
+.folio-paper-action{display:block;background:transparent;border:1px solid transparent;border-radius:2px;cursor:pointer;transition:background .18s,border-color .18s}
+.folio-paper-action:hover{background:#b7964219;border-color:#94743640}
+.folio-paper-action:focus-visible{outline:3px solid #576a3e;outline-offset:3px;background:#b7964221}
+.folio-film{border:0;background:#161d13;object-fit:contain}
+.folio-navigation{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;gap:34px;width:max-content;max-width:calc(100vw - 24px);padding:5px 13px;background:#1c211bde;border:1px solid #9d825349;box-shadow:0 8px 28px #0004;border-radius:5px;backdrop-filter:blur(12px);pointer-events:auto}
+.folio-navigation>div{display:flex;align-items:center;gap:12px}
+.folio-navigation button{border:0;background:transparent;color:inherit;font:16px Georgia,serif;min-height:42px;padding:7px 9px;cursor:pointer;white-space:nowrap;transition:color .2s,background .2s;border-radius:3px}
+.folio-navigation button:hover{background:#b89b5c18;color:#fff4d8}
+.folio-navigation button:focus-visible{outline:2px solid #d3b875;outline-offset:2px}
+.folio-navigation button:disabled{color:#e8c789;cursor:default}
+.folio-navigation [data-page]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.immersive-reading .archive-return,.immersive-reading .archive-book-caption{visibility:hidden}
+.folio-extra-links{position:absolute;bottom:80px;right:18px;display:flex;gap:12px;pointer-events:auto;padding:12px;background:#1c211bea;border-radius:4px}
+.folio-extra-links a{color:#eee1bf;font:14px Arial,sans-serif;text-decoration:none}
+.folio-navigation [hidden]{display:none}
+@media(max-width:700px){.folio-navigation{gap:6px;padding:3px 5px;bottom:10px}.folio-navigation button{font-size:14px;padding:7px}.folio-navigation>div{gap:2px}.folio-navigation [data-page]{min-width:0}}
+@media(max-width:520px){.folio-navigation{gap:3px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 34px)}.folio-navigation [data-page]{display:none}.folio-navigation button{padding:5px}.folio-navigation>div{gap:0}}
+
+/* Keep the book clear of shelf controls throughout both directions. */
+.archive-ui[data-view=bookshelf]:is([data-phase=opening],[data-phase=open],[data-phase=closing]) {
+  background: none;
+}
+.archive-ui[data-view=bookshelf][data-phase=closing] .archive-return{visibility:hidden}
+@media (max-width: 370px) {
+  .folio-navigation button { font-size: 13px; padding-inline: 3px; }
+}

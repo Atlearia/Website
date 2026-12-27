@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { timingSafeEqual } from 'node:crypto';
+import { adminAuth } from './adminAuth.js';
 import pool from './db.js';
 import { getHashedClientIp } from './ipHash.js';
 
@@ -17,42 +17,9 @@ function sanitizeText(input: string): string {
     .trim();
 }
 
-// constant-time comparison for admin key
-function safeCompare(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    const padded = a.padEnd(b.length, '\0');
-    const bufA = Buffer.from(padded, 'utf-8');
-    const bufB = Buffer.from(b, 'utf-8');
-    timingSafeEqual(bufA, bufB);
-    return false;
-  }
-  const bufA = Buffer.from(a, 'utf-8');
-  const bufB = Buffer.from(b, 'utf-8');
-  return timingSafeEqual(bufA, bufB);
-}
-
-const adminAuth = (req: Request, res: Response, next: NextFunction): void => {
-  const adminKey = process.env.ADMIN_KEY;
-  if (!adminKey) {
-    res.status(503).json({ error: 'Unavailable.' });
-    return;
-  }
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Unauthorized.' });
-    return;
-  }
-  if (!safeCompare(authHeader.slice(7), adminKey)) {
-    res.status(401).json({ error: 'Unauthorized.' });
-    return;
-  }
-  next();
-};
-
 // reject anything that isn't application/json
 const requireJson = (req: Request, res: Response, next: NextFunction): void => {
-  const ct = req.headers['content-type'];
-  if (!ct || !ct.includes('application/json')) {
+  if (!req.is('application/json')) {
     res.status(415).json({ error: 'Content-Type must be application/json' });
     return;
   }
@@ -114,7 +81,7 @@ router.post('/', requireJson, async (req: Request, res: Response) => {
       }
       const trimmedEmail = body.email.trim();
       if (trimmedEmail.length > 0) {
-        if (!EMAIL_RE.test(trimmedEmail) || trimmedEmail.length > 254) {
+        if (trimmedEmail.length > 254 || !EMAIL_RE.test(trimmedEmail) || sanitizeText(trimmedEmail) !== trimmedEmail) {
           res.status(400).json({ error: 'Invalid email format.' });
           return;
         }
@@ -123,19 +90,14 @@ router.post('/', requireJson, async (req: Request, res: Response) => {
     }
 
     const ipHash = getHashedClientIp(req);
-    const userAgent = (req.headers['user-agent'] || '').slice(0, 512);
-    const referer = (req.headers['referer'] || req.headers['referrer'] || '').slice(0, 512);
-
     await pool.query(
-      `INSERT INTO guestbook (name, email, message, ip_hash, user_agent, referer)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [name, email, message, ipHash, userAgent || null, referer || null],
+      'INSERT INTO guestbook (name, email, message, ip_hash) VALUES ($1, $2, $3, $4)',
+      [name, email, message, ipHash],
     );
 
     res.status(201).json({ ok: true });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'unknown';
-    console.error('[guestbook] POST failed:', msg);
+  } catch {
+    console.error('[guestbook] POST failed');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -171,17 +133,16 @@ router.get('/', adminAuth, async (req: Request, res: Response) => {
       limit,
       offset,
     });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'unknown';
-    console.error('[guestbook] GET failed:', msg);
+  } catch {
+    console.error('[guestbook] GET failed');
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // DELETE /api/guestbook/:id — admin only
 router.delete('/:id', adminAuth, async (req: Request, res: Response) => {
-  const id = parseInt(req.params.id);
-  if (isNaN(id) || id < 1) {
+  const id = req.params.id;
+  if (!/^[1-9][0-9]{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) {
     res.status(400).json({ error: 'id must be a positive integer' });
     return;
   }
@@ -194,9 +155,8 @@ router.delete('/:id', adminAuth, async (req: Request, res: Response) => {
     }
 
     res.json({ ok: true });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'unknown';
-    console.error('[guestbook] DELETE failed:', msg);
+  } catch {
+    console.error('[guestbook] DELETE failed');
     res.status(500).json({ error: 'Internal server error' });
   }
 });

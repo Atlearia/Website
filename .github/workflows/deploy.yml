@@ -5,8 +5,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -26,17 +24,23 @@ jobs:
       # The real key is set in Render/production env, never here.
       IP_HASH_KEY: ci-test-key-not-used-anywhere
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 20
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
           cache: npm
           cache-dependency-path: server/package-lock.json
 
       - name: Install
         working-directory: server
-        run: npm ci
+        run: npm ci --ignore-scripts
+
+      - name: Check dependencies
+        working-directory: server
+        run: npm audit --audit-level=high
 
       - name: Type-check & build
         working-directory: server
@@ -72,17 +76,19 @@ jobs:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       IP_HASH_KEY: ci-test-key-not-used-anywhere
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 20
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
           cache: npm
           cache-dependency-path: server/package-lock.json
 
       - name: Install
         working-directory: server
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Apply schema.sql against fresh Postgres
         working-directory: server
@@ -102,18 +108,27 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          persist-credentials: false
           lfs: true
 
-      - name: Assemble site
-        run: |
-          mkdir -p _site
-          cp -r Website/* _site/
-          cp Website/.gitattributes _site/ 2>/dev/null || true
-          echo "ningye.ca" > _site/CNAME
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Verify the scene, book data and dependencies
+        working-directory: Website
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+          npm test
+
+      - name: Assemble public runtime and validate Blender assets
+        run: node scripts/build-site.mjs
+
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: _site
           name: github-pages
@@ -125,6 +140,10 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: build-site
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
@@ -132,6 +151,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         with:
           artifact_name: github-pages

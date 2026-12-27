@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projects} from '../Website/project-data.mjs';
+import {engravings} from '../Website/library/engravings.mjs';
+import {readingFrame,readingPose,shelfEye,shelfAim} from '../Website/library/reading-frame.mjs';
+import {DIMENSIONS,uniformSlots} from '../Website/library/project-shelf-layout.mjs';
+import {PerspectiveCamera,Vector3} from '../Website/vendor/three/build/three.module.js';
+
+test('each project supplies its own engraving sequence',()=>{
+  for(const p of projects){
+    assert.ok(p.diagram?.length,p.title);
+    for(const symbol of p.diagram)assert.ok(engravings[symbol],p.title+' / '+symbol);
+  }
+});
+
+for(const [width,height] of [[1440,900],[1200,800],[820,620],[390,844],[844,390]]){
+  test('fixed sightline and continuous zoom with clear cover at '+width+'×'+height,()=>{
+    const camera=new PerspectiveCamera(34,width/height,.01,100);
+    camera.position.fromArray(shelfEye);
+    camera.lookAt(...shelfAim);
+    camera.updateMatrixWorld();
+    let previous=Infinity;
+    for(let i=0;i<=200;i++){
+      const progress=i/200, frame=readingFrame(width,height,progress);
+      assert.ok(frame.fov<=previous+1e-8);
+      previous=frame.fov;
+      if(progress<.73)continue;
+      camera.fov=frame.fov;camera.updateProjectionMatrix();
+      // Both rows must meet on the same axis before the cover crosses the lens.
+      const slots=uniformSlots(24);
+      const pose=readingPose(slots[0],Math.PI/2,progress,frame);
+      assert.deepEqual(pose,readingPose(slots.at(-1),Math.PI/2,progress,frame));
+      const origin=new Vector3(pose.x,pose.y,pose.z);
+      const offset=new Vector3(pose.offsetX,pose.offsetY,0);
+      if(i===200){
+        assert.ok(Math.abs(origin.clone().project(camera).x)<1e-8);
+        assert.ok(Math.abs(pose.offsetX)<1e-8);
+        assert.equal(pose.hinge,-Math.PI);
+      }
+      for(const angle of [0,pose.hinge])for(const side of [-1,1])for(const z of [-1,1]){
+        const corner=new Vector3(DIMENSIONS.width,side*DIMENSIONS.height/2,z*DIMENSIONS.thickness/2);
+        corner.applyAxisAngle(new Vector3(0,1,0),angle).multiplyScalar(pose.scale);
+        corner.add(offset).applyQuaternion(camera.quaternion).add(origin).project(camera);
+        assert.ok(Math.abs(corner.x)<1 && Math.abs(corner.y)<1,'cover clipped at '+progress+' '+corner.toArray());
+      }
+    }
+  });
+}

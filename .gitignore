@@ -17,3 +17,15 @@ server/dist/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local configuration, build artifacts, captures and editable scene backups
+.env*
+!.env.example
+node_modules/
+.playwright-cli/
+/output/
+/_site/
+*.blend[0-9]*
+/Website/book-design-lab/
+/Website/bookshelf-atelier/
+/Website/bookshelf-studies/

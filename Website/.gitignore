@@ -22,7 +22,15 @@ TrialResultV2.png
 Meshy_AI_Arboreal_Library_0404050326_texture.glb
 meshy2.glb
 
-# Node dependencies (index.html uses CDN imports, not local node_modules)
+# Development dependencies; browser modules are vendored with their license.
 node_modules/
+# Keep unrelated nested package metadata excluded, while retaining the runnable
+# website manifest and the vendored Three.js module boundary.
 package.json
 package-lock.json
+!/package.json
+!/package-lock.json
+!vendor/three/package.json
+
+# Generated local capacity fixture
+project-capacity.html

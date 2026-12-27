@@ -3,6 +3,7 @@
 // so grouping/dedup analytics still work.
 
 import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import type { Request } from 'express';
 
 let _ipHashKey: string | undefined;
@@ -30,18 +31,13 @@ export function normalizeIp(raw: string | undefined | null): string {
   if (!raw || raw.trim() === '') return 'unknown';
   let ip = raw.trim().toLowerCase();
 
-  const zoneIdx = ip.indexOf('%');
-  if (zoneIdx !== -1) ip = ip.slice(0, zoneIdx);
-
   if (ip.startsWith('[')) {
     const closing = ip.indexOf(']');
     if (closing !== -1) ip = ip.slice(1, closing);
-  } else if (ip.includes(':') && !ip.includes('::') && ip.lastIndexOf(':') === ip.indexOf(':')) {
+  } else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(ip)) {
     ip = ip.slice(0, ip.indexOf(':'));
-  } else if (!ip.includes(':')) {
-    const parts = ip.split(':');
-    ip = parts[0];
   }
+  ip = ip.split('%')[0];
 
   if (ip.startsWith('::ffff:')) {
     ip = ip.slice(7);
@@ -56,20 +52,11 @@ export function hashIp(rawIp: string | undefined | null): string {
   return createHmac('sha256', key).update(normalized).digest('hex');
 }
 
-// pull the client IP from the request, then hash it.
-//
-// Render fronts *.onrender.com with Cloudflare, so every real visitor request
-// arrives with a 3-hop chain (client, Cloudflare edge, Render LB). With
-// `trust proxy = 1` Express returns Render's internal LB IP, which only has
-// ~3 rotating values — so every visitor would collapse into one of 3 buckets.
-//
-// Cloudflare always sets `CF-Connecting-IP` to the real client IP and
-// overwrites any value supplied by the client, so it is both reliable and
-// non-spoofable in this deployment topology. Fall back to req.ip / socket
-// for local dev or any environment where CF is not in front.
+// Only trust the edge header on a managed ingress that overwrites it.
 export function getClientIp(req: Request): string {
+  const trustEdge = process.env.TRUST_CF_IP ?? process.env.RENDER;
   const cfIp = req.headers['cf-connecting-ip'];
-  if (typeof cfIp === 'string' && cfIp.length > 0) return cfIp;
+  if (trustEdge === 'true' && typeof cfIp === 'string' && isIP(cfIp)) return cfIp;
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 

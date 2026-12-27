@@ -12,8 +12,8 @@ const pool = new pg.Pool({
   keepAliveInitialDelayMillis: 10_000,
 });
 
-pool.on('error', (err) => {
-  console.error('PG pool error:', err);
+pool.on('error', () => {
+  console.error('PG pool error');
 });
 
 export default pool;
