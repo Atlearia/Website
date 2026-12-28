@@ -1108,7 +1108,7 @@
           <button type="button" class="gb-modal-close" aria-label="Close letter" aria-keyshortcuts="Escape">← Back</button>
           <span class="gb-char-count" id="gb-char-count">0 / 500</span>
           <span class="gb-status" id="gb-status" role="status"></span>
-          <button class="gb-send-btn" id="gb-send">Send →</button>
+          <button class="gb-send-btn" id="gb-send">Open email ↗</button>
         </div>
       </div>
     </div>
@@ -1189,6 +1189,34 @@
 
     const GB_API = 'https://ningye-api.onrender.com/api/guestbook';
 
+    // Keep the action stable while the writer is editing. The same address
+    // is published in Resume.pdf. Only the writer can open their mail app.
+    const contactAddress = 'ning.ye@mail.concordia.ca';
+    let acceptsLetters = false;
+    function setLetterDelivery(direct) {
+      const button = document.getElementById('gb-send');
+      button.dataset.delivery = direct ? 'guestbook' : 'email';
+      button.textContent = direct ? 'Send →' : 'Open email ↗';
+    }
+
+    async function checkDelivery() {
+      const check = new AbortController();
+      const timer = setTimeout(() => check.abort(), 8000);
+      try {
+        const response = await fetch(new URL('/health', GB_API), {
+          signal: check.signal, cache: 'no-store', credentials: 'omit',
+          redirect: 'error', referrerPolicy: 'no-referrer',
+        });
+        if (!response.ok) return false;
+        const service = await response.json();
+        return service.status === 'ok' && service.guestbook === true;
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     // ── Admin state ──
     // token lives ONLY in JS memory — never persisted to localStorage/cookies.
     // cleared automatically on page unload or when dev-mode is toggled off.
@@ -1200,6 +1228,7 @@
       const modal = document.getElementById('guestbook-modal');
       clearTimeout(closeTimer);
       returnTo=document.activeElement;
+      if (!document.getElementById('gb-send').disabled) setLetterDelivery(acceptsLetters);
       modal.classList.toggle('on-scroll',onScroll);
       modal.hidden=false;
       modal.inert=false;
@@ -1260,6 +1289,19 @@
         return;
       }
 
+      if (sendBtn.dataset.delivery === 'email') {
+        const signoff = [nameEl.value.trim(), emailEl.value.trim()].filter(Boolean).join('\n');
+        const body = [message, signoff].filter(Boolean).join('\n\n').replace(/\r?\n/g, '\r\n');
+        const link = document.createElement('a');
+        link.href = 'mailto:' + contactAddress + '?subject=From%20ningye.ca&body=' +
+          encodeURIComponent(body.toWellFormed ? body.toWellFormed() : body);
+        link.rel = 'noreferrer';
+        statusEl.className = 'gb-status';
+        statusEl.textContent = 'To ' + contactAddress;
+        link.click();
+        return;
+      }
+
       sendBtn.disabled = true;
       statusEl.textContent = 'Sending...';
       statusEl.className = 'gb-status';
@@ -1296,6 +1338,10 @@
           document.getElementById('gb-char-count').className = 'gb-char-count';
           setTimeout(() => { sendBtn.disabled = false; }, 3000);
         } else {
+          if (res.status >= 500) {
+            acceptsLetters = false;
+            setLetterDelivery(false);
+          }
           let errMsg = 'Something went wrong. Try again.';
           try {
             const data = await res.json();
@@ -1306,6 +1352,8 @@
           sendBtn.disabled = false;
         }
       } catch {
+        acceptsLetters = false;
+        setLetterDelivery(false);
         statusEl.textContent = request.signal.aborted
           ? 'Delivery unconfirmed. Your draft is here.'
           : 'Could not reach Ning. Your draft is here.';
@@ -2292,15 +2340,17 @@
 
     if (ENABLE_ADAPTIVE_QUALITY) analyzeQuality();
 
-    // Rendering diagnostics stay in the browser. Count at most one visit per load.
-    if (!LOCAL_MODE && navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl) {
+    // A disconnected backend must not block the scene or receive letters or telemetry.
+    if (!LOCAL_MODE) checkDelivery().then(ready => {
+      acceptsLetters = ready;
+      if (!ready || navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
       fetch('https://ningye-api.onrender.com/api/visitor-log', {
         method: 'POST',
         referrerPolicy: 'no-referrer',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceType: isMobile ? 'mobile' : 'desktop' }),
       }).catch(() => {});
-    }
+    });
 
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('/draco/');

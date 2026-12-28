@@ -127,7 +127,7 @@ app.use('/api/visitor-log', visitorBeaconLimiter, visitorLogRouter);
 app.get('/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', guestbook: true });
   } catch {
     res.status(503).json({ status: 'error' });
   }
@@ -144,8 +144,8 @@ if (process.env.NODE_ENV !== 'test') app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
 
   // clean old data on boot, then daily
-  runRetentionCleanup().catch((err: unknown) =>
-    console.error('Initial retention cleanup failed:', err),
+  runRetentionCleanup().catch(() =>
+    console.error('Initial retention cleanup failed'),
   );
   scheduleRetentionCleanup();
 });

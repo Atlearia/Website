@@ -16,8 +16,10 @@ async function migrate() {
     await pool.query(sql);
     console.log('Migration complete');
   } catch (err) {
-    console.error('Migration failed:', err);
-    process.exit(1);
+    // Connection errors can contain tenant names, hosts and supplied usernames.
+    const code = err instanceof Error && 'code' in err ? String(err.code) : '';
+    console.error('Database migration failed', /^[A-Z0-9_]{3,24}$/.test(code) ? code : '');
+    process.exitCode = 1;
   } finally {
     await pool.end();
   }

@@ -13,7 +13,7 @@ npm --prefix Website ci --ignore-scripts
 npm --prefix Website run dev
 ```
 
-Open the root URL printed by the server for the entrance. The library is at `/?projects=bookshelf`, a book at `/?projects=bookshelf&project=guardian-angel`, and the writing desk at `/?contact=1`. The preview server binds to loopback. Local previews skip visitor counts. The Send button targets the live guestbook, so intercept API requests in browser tests.
+Open the root URL printed by the server for the entrance. The library is at `/?projects=bookshelf`, a book at `/?projects=bookshelf&project=guardian-angel`, and the writing desk at `/?contact=1`. The preview server binds to loopback. Local previews use the email draft option and skip visitor counts. Intercept mail links and API writes in browser tests.
 
 ## Release
 
@@ -37,4 +37,6 @@ GitHub Actions checks the API, applies the schema twice to a disposable PostgreS
 
 Configure `server/.env` from the example for a local database, or supply environment variables through the hosting platform. Set a random `IP_HASH_KEY`, a separate strong `ADMIN_KEY`, and the exact trusted origins in `CORS_ORIGINS`. Only enable proxy headers behind a trusted ingress that replaces them. Keep database and admin credentials out of the web directory.
 
-The contact form sends a letter only when its author selects Send. Page counts use a keyed address hash, timestamp and coarse device class. Browser tracking preferences suppress the counter. Rendering diagnostics stay in the browser. The legacy session API returns an opaque `sessionId` for updates and completion. Older numeric IDs cannot resume a session.
+The website offers direct submission when a health check confirms the API can reach PostgreSQL and supports the guestbook. Otherwise the author can open a draft in their own email app using the address on the public résumé. No message is sent automatically. Keep the two addresses in sync when replacing the résumé.
+
+The server connects as the table owner. The schema enables row-level security so database browser roles have no policies permitting direct access to letters or visitor records. Page counts use a keyed address hash, timestamp and coarse device class. Browser tracking preferences suppress the counter. Rendering diagnostics stay in the browser. The legacy session API returns an opaque `sessionId` for updates and completion. Older numeric IDs cannot resume a session.

@@ -53,7 +53,7 @@
 .gb-field ::placeholder{color:#705639;opacity:1;font-style:italic}
 .gb-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .gb-char-count{font:14px Georgia,serif;font-variant-numeric:tabular-nums;color:#5a402a;white-space:nowrap}
-.gb-status{font-size:15px;text-align:center}
+.gb-status{font-size:15px;text-align:center;overflow-wrap:anywhere;user-select:text}
 .gb-status:empty{display:none}
 .gb-char-count{margin-left:auto}
 .gb-status:not(:empty) ~ .gb-send-btn{margin-left:auto}
@@ -75,7 +75,8 @@
   .gb-body{row-gap:14px}
   .gb-modal-inner{padding:18px}
   .gb-field textarea{height:clamp(82px,14vh,130px)}
-  .gb-footer{flex-wrap:wrap}
+  .gb-footer{flex-wrap:wrap;gap:8px}
+  .gb-send-btn{padding-inline:13px}
   .gb-status:not(:empty){order:1;flex-basis:100%}
 }
 @media(max-height:599px){

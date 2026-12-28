@@ -84,3 +84,11 @@ CREATE TABLE IF NOT EXISTS visitor_log (
 
 CREATE INDEX IF NOT EXISTS idx_visitor_log_ip_hash ON visitor_log (ip_hash);
 CREATE INDEX IF NOT EXISTS idx_visitor_log_created ON visitor_log (created_at);
+
+-- The server migrates and connects as the table owner. No browser role should
+-- ever access these tables directly through a hosted database's Data API.
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE guestbook ENABLE ROW LEVEL SECURITY;
+ALTER TABLE visitor_log ENABLE ROW LEVEL SECURITY;

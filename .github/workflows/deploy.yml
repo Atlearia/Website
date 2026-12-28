@@ -98,6 +98,10 @@ jobs:
         working-directory: server
         run: npm run migrate
 
+      - name: Confirm API tables are protected by row security
+        working-directory: server
+        run: node --test tests/check-schema.mjs
+
   # ─────────────────────────────────────────────────────────────
   # Build the deployable site artifact. Only on main, only after
   # every check above passes.

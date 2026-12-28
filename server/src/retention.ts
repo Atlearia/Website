@@ -44,15 +44,15 @@ export async function runRetentionCleanup(): Promise<void> {
     console.log(
       `[retention] done: ${attDeleted} attempts, ${sessDeleted} sessions, ${visitDeleted} visitor logs removed`,
     );
-  } catch (err) {
-    console.error('[retention] cleanup error:', err);
+  } catch {
+    console.error('[retention] cleanup error');
   }
 }
 
 export function scheduleRetentionCleanup(): NodeJS.Timeout {
   return setInterval(() => {
-    runRetentionCleanup().catch((err) =>
-      console.error('[retention] scheduled cleanup failed:', err),
+    runRetentionCleanup().catch(() =>
+      console.error('[retention] scheduled cleanup failed'),
     );
   }, ONE_DAY_MS);
 }
