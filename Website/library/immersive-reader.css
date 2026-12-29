@@ -1,11 +1,33 @@
 .immersive-reader{position:fixed;inset:0;z-index:45;pointer-events:none;color:#eee1bf;font-family:Georgia,serif}
 .immersive-reader[hidden]{display:none}
 .folio-actions{position:absolute;inset:0;pointer-events:none}
-.folio-paper-action,.folio-film{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:auto;box-sizing:border-box}
+.folio-paper-action{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:auto;box-sizing:border-box}
 .folio-paper-action{display:block;background:transparent;border:1px solid transparent;border-radius:2px;cursor:pointer;transition:background .18s,border-color .18s}
 .folio-paper-action:hover{background:#b7964219;border-color:#94743640}
 .folio-paper-action:focus-visible{outline:3px solid #576a3e;outline-offset:3px;background:#b7964221}
-.folio-film{border:0;background:#161d13;object-fit:contain}
+.folio-paper-action[data-demo]:is(:hover,:focus-visible){background:#ffe5a50d;border-color:#fff2b7;box-shadow:inset 0 0 0 4px #f4cb83a6}
+.project-cinema{
+  --available-height:min(84dvh,100dvh - 140px);
+  width:min(94vw,max(270px,var(--available-height) * var(--demo-ratio)),1200px);
+  max-width:calc(100vw - 18px);max-height:calc(100dvh - 18px);box-sizing:border-box;
+  padding:0;margin:auto;border:1px solid #aa9365;border-radius:9px;overflow:auto;
+  background:#182019;color:#f8ecd0;font:16px/1.3 Georgia,serif;box-shadow:0 24px 80px #000b;
+}
+.project-cinema::backdrop{background:#080b09dc;backdrop-filter:blur(8px)}
+.project-cinema header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px 8px 18px}
+.project-cinema h2{font:normal 20px/1.2 Georgia,serif;color:inherit;margin:0}
+.project-cinema small{color:#d8c49c;font:13px/1.45 system-ui,sans-serif}
+.project-cinema button{display:grid;place-items:center;min-height:44px;min-width:44px;background:transparent;color:inherit;cursor:pointer;border:0;border-radius:5px;font:inherit}
+.project-cinema button:hover,.project-cinema button:focus-visible{background:#fff1cf19;outline:1px solid #dcbf84}
+.project-cinema .demo-frame{width:100%;aspect-ratio:var(--demo-ratio);max-height:var(--available-height);background:#050706}
+.project-cinema :is(video,iframe){display:block;width:100%;height:100%;object-fit:contain;border:0}
+.project-cinema video:not(:fullscreen){cursor:pointer}
+.project-cinema [hidden]{display:none}
+.project-cinema .demo-controls:not([hidden]){display:flex;align-items:center;gap:6px;padding:2px 8px;color:#edce95}
+.project-cinema .demo-controls input{height:44px;min-width:0;margin:0;flex:1;cursor:pointer;accent-color:#e4c185;color-scheme:dark}
+.project-cinema .demo-controls input:focus-visible{outline:2px solid #dcbf84;outline-offset:-2px}
+.project-cinema .demo-error{padding:26px;text-align:center}
+.project-cinema .demo-error button{margin:12px auto 0;border:1px solid #ad9363;padding:0 20px}
 .folio-navigation{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;gap:34px;width:max-content;max-width:calc(100vw - 24px);padding:5px 13px;background:#1c211bde;border:1px solid #9d825349;box-shadow:0 8px 28px #0004;border-radius:5px;backdrop-filter:blur(12px);pointer-events:auto}
 .folio-navigation>div{display:flex;align-items:center;gap:12px}
 .folio-navigation button{border:0;background:transparent;color:inherit;font:16px Georgia,serif;min-height:42px;padding:7px 9px;cursor:pointer;white-space:nowrap;transition:color .2s,background .2s;border-radius:3px}
@@ -18,7 +40,8 @@
 .folio-extra-links a{color:#eee1bf;font:14px Arial,sans-serif;text-decoration:none}
 .folio-navigation [hidden]{display:none}
 @media(max-width:700px){.folio-navigation{gap:6px;padding:3px 5px;bottom:10px}.folio-navigation button{font-size:14px;padding:7px}.folio-navigation>div{gap:2px}.folio-navigation [data-page]{min-width:0}}
-@media(max-width:520px){.folio-navigation{gap:3px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 34px)}.folio-navigation [data-page]{display:none}.folio-navigation button{padding:5px}.folio-navigation>div{gap:0}}
+@media(max-width:520px){.folio-navigation{gap:5px;max-width:calc(100vw - 24px);bottom:max(10px,env(safe-area-inset-bottom))}.folio-navigation button{padding:5px;min-height:44px}.folio-navigation>div{gap:0}}
+@media(max-aspect-ratio:4/5){.folio-navigation [data-focus]{display:none}}
 
 /* Keep the book clear of shelf controls throughout both directions. */
 .archive-ui[data-view=bookshelf]:is([data-phase=opening],[data-phase=open],[data-phase=closing]) {

@@ -3,7 +3,8 @@ import {readingLeaves} from './library/reading-content.mjs';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { consolidate } from './project-geometry.js';
-import { bookDimensions, youtubeId } from './project-catalogue.mjs';
+import {bookMedia} from './library/reading-content.mjs';
+import { bookDimensions } from './project-catalogue.mjs';
 import {createHandcraftedFolio,paperStock} from './library/handcrafted-folio.js';
 
 const serif='Georgia, serif';
@@ -33,10 +34,10 @@ export function makeVideoPoster(p){
   ctx.strokeStyle=p.gold;ctx.lineWidth=2;ctx.strokeRect(28,28,1224,664);ctx.globalAlpha=.35;ctx.strokeRect(39,39,1202,642);ctx.globalAlpha=1;
   text(ctx,'PROJECT FILM',640,125,23,p.gold);
   ctx.beginPath();ctx.arc(640,310,69,0,Math.PI*2);ctx.stroke();
-  if(youtubeId(p.video)){ctx.beginPath();ctx.moveTo(623,278);ctx.lineTo(670,310);ctx.lineTo(623,342);ctx.closePath();ctx.fillStyle=p.gold;ctx.fill();}
+  if(bookMedia(p)){ctx.beginPath();ctx.moveTo(623,278);ctx.lineTo(670,310);ctx.lineTo(623,342);ctx.closePath();ctx.fillStyle=p.gold;ctx.fill();}
   else{ctx.strokeRect(614,290,52,40);ctx.beginPath();ctx.moveTo(666,299);ctx.lineTo(684,288);ctx.lineTo(684,332);ctx.lineTo(666,321);ctx.stroke();}
   text(ctx,p.title,640,476,p.title.length>18?43:55,p.gold);
-  text(ctx,youtubeId(p.video)?'WATCH THE WALKTHROUGH':'EXPLANATION VIDEO TO FOLLOW',640,556,23,p.gold);
+  text(ctx,bookMedia(p)?'WATCH THE WALKTHROUGH':'PROJECT OVERVIEW',640,556,23,p.gold);
   text(ctx,p.event,640,636,22,'#cbbb98');return c;
 }
 
@@ -97,6 +98,12 @@ export function drawEmblem(ctx,motif,x,y,r,color=goldDefault){
     ctx.beginPath();ctx.ellipse(-34,0,26,33,-.2,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(34,0,26,33,.2,0,Math.PI*2);ctx.stroke();
     ctx.beginPath();ctx.moveTo(-8,-5);ctx.quadraticCurveTo(0,-17,8,-5);ctx.stroke();path([[-61,-11],[-73,-23],[73,-23],[61,-11]]);
     path([[-56,53],[56,53]]);for(let i=-4;i<=4;i++)path([[i*12,53],[i*12,i%2?60:65]]);
+  }else if(motif==='harvest'){
+    path([[-57,-9],[-37,45],[37,45],[57,-9],[-57,-9]]);
+    for(let i=-1;i<=1;i++)path([[i*26,3],[i*21,32]]);
+    path([[0,-10],[0,-38]]);
+    ctx.beginPath();ctx.moveTo(0,-29);ctx.quadraticCurveTo(-40,-20,-42,-58);ctx.quadraticCurveTo(-9,-60,0,-29);
+    ctx.moveTo(0,-38);ctx.quadraticCurveTo(10,-71,45,-62);ctx.quadraticCurveTo(34,-27,0,-38);ctx.stroke();
   }else if(motif==='balance'){
     path([[0,-62],[0,58],[-29,58],[29,58]]);circle(0,-49,7);path([[-59,-30],[59,-30]]);
     for(const s of [-1,1]){path([[s*39,-30],[s*60,15],[s*18,15],[s*39,-30]]);ctx.beginPath();ctx.moveTo(s*60,15);ctx.quadraticCurveTo(s*39,47,s*18,15);ctx.stroke();}
@@ -188,7 +195,7 @@ function craftedFolioTexture(p,left,w,h){
     ctx.font=`italic 28px ${serif}`;ctx.fillStyle='#5a4831';wrap(ctx,p.subtitle,384,234,590,37);
     const ph=614*9/16*((w-.021)/(h-.024))/(768/1024);
     ctx.save();ctx.shadowColor='#35241466';ctx.shadowBlur=12;ctx.shadowOffsetY=5;ctx.fillStyle='#4c3b27';ctx.fillRect(72,294,624,ph+12);ctx.restore();ctx.drawImage(makeVideoPoster(p),77,300,614,ph);
-    text(ctx,youtubeId(p.video)?'PLAY THE PROJECT FILM':'PROJECT FILM · FORTHCOMING',384,300+ph+47,20,'#685336');
+    text(ctx,bookMedia(p)?'PLAY THE PROJECT FILM':'PROJECT OVERVIEW',384,300+ph+47,20,'#685336');
     text(ctx,p.event,384,759,27,'#433420');text(ctx,p.year||'SELECTED WORK',384,799,21,'#705d3e');
     text(ctx,p.honor?p.honor.label:'A volume from the workshop',384,906,23,p.honor?'#765721':'#665239');
   }else{

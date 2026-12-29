@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {paperStock} from './handcrafted-folio.js';
-import {paintProjectSummary} from './guardian-summary.js';
+import {paintProjectSummary,paintDemoPlate} from './guardian-summary.js';
 
 const W=768,H=1024;
 // One print layout for both the moving Blender leaves and the open book.
@@ -18,5 +18,14 @@ export function paintReadingLeaf(project,leaf,index){
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=8;
+  if(leaf.media?.poster){
+    const poster=new Image();
+    poster.onload=()=>{
+      paintDemoPlate(c,leaf.media,poster);
+      map.needsUpdate=true;
+    };
+    map.addEventListener('dispose',()=>{poster.onload=null;});
+    poster.src=leaf.media.poster;
+  }
   return {map,actions,canvas,leaf,index};
 }

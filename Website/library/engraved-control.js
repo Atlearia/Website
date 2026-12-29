@@ -75,7 +75,8 @@ export function engrave({parent,button,camera,at,width,height,bezel=false}){
     });
   }
   let warmth=0;
-  function update(dt,enabled){
+  function update(dt,enabled,visible=true){
+    mount.visible=visible;
     const highlight=enabled&&button.matches(':hover,:focus-visible');
     warmth=T.MathUtils.damp(warmth,Number(highlight),16,dt);
     material.color.setRGB(1+warmth*.55,1+warmth*.7,1+warmth*.77);

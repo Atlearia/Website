@@ -1,4 +1,5 @@
 import {drawDiagram} from './engravings.mjs';
+import {playLabel} from './reading-content.mjs';
 
 const ink='#201811', secondary='#3c2e1d', green='#113d2c';
 const W=768, margin=80, column=W-2*margin;
@@ -71,6 +72,30 @@ function laurel(c,y){
   c.restore();
 }
 
+// Print the preview on the same curved page as the lettering. The brass
+// corners and the play target stay aligned through the opening animation.
+export function paintDemoPlate(c,media,poster){
+  const {x,y,w,h}=plate;
+  c.save();
+  if(poster){
+    const scale=Math.max(w/poster.width,h/poster.height);
+    c.drawImage(poster,(poster.width-w/scale)/2,(poster.height-h/scale)/2,w/scale,h/scale,x,y,w,h);
+  }
+  c.translate(x+w/2,y+h/2);
+  c.beginPath();c.arc(0,0,57,0,Math.PI*2);
+  c.shadowColor='#080c09a6';c.shadowBlur=15;
+  c.fillStyle='#101912e8';c.fill();
+  c.shadowBlur=0;c.lineWidth=3;c.strokeStyle='#f6d79e';c.stroke();
+  c.fillStyle='#ffedc5';c.fill(new Path2D('M-13 -24L24 0L-13 24Z'));
+  c.restore();
+  if(media.seconds){
+    const duration=media.seconds+'s';
+    c.fillStyle='#101912eb';c.fillRect(x+w-103,y+h-72,78,50);
+    print(c,{rows:[duration],size:32},x+w-64,y+h-46,68,'#fff4d8','center');
+  }
+  if(media.sample)print(c,{rows:['Sample film'],size:36},384,577,w,'#ffe8b6','center');
+}
+
 function illustration(c,project,media,actions){
   const {x,y,w,h}=plate;
   c.save();
@@ -83,10 +108,8 @@ function illustration(c,project,media,actions){
   c.fillStyle=shade;c.fillRect(x,y,w,h);
   c.strokeStyle='#d3b075';c.lineWidth=2;c.strokeRect(x+10,y+10,w-20,h-20);
   if(media){
-    c.fillStyle='#ffe8b6';c.fill(new Path2D('M361 429L437 482L361 535Z'));
-    const label=media.sample?'Play sample film':'Play project film';
-    if(media.sample)print(c,{rows:['Sample film'],size:36},384,577,w,'#ffe8b6','center');
-    actions.push({...plate,kind:'video',media,label});
+    paintDemoPlate(c,media);
+    actions.push({...plate,kind:'video',media,label:playLabel(project,media)});
   }else if(!drawDiagram(c,project.diagram,y+h/2)){
     const initials=project.title.split(/\s+/).slice(0,2).map(s=>s[0]).join('');
     print(c,{rows:[initials],size:110},384,484,w,'#ffe8b6','center');
@@ -99,11 +122,12 @@ function overview(c,project,leaf,actions){
   };
   centered(project.title,200,70,2);
   illustration(c,project,leaf.media,actions);
+  const occasion=[project.event,project.year].filter(Boolean).join(' · ');
   if(project.honor){
-    centered(project.event,715,37);
+    centered(occasion,715,37,2);
     laurel(c,792);
     centered(project.honor.label,878,40,2);
-  }else centered(project.event,790,42,2);
+  }else centered(occasion,790,42,2);
 }
 
 function details(c,project,leaf,actions){

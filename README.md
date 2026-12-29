@@ -1,7 +1,13 @@
 # ningye.ca
 
 The entrance, desk, project library and correspondence stand share one Three.js scene.
-The published site uses exported Blender assets. Updating the project catalogue only requires editing `Website/project-data.mjs`.
+The published site uses exported Blender assets. Edit the project catalogue in `Website/project-data.mjs`.
+
+## Project library
+
+Books with an `honor` appear first and in `/?projects=bookshelf&category=awarded`. Use the exact distinction as the label, including finalist or podium placements. The same field drives the gold laurels, search and reader.
+
+For a local demo, add a silent H.264 MP4 with fast start and a WebP poster to `Website/project-assets/demos/`. Give both files the book’s ID as the filename stem. The book’s `demo` field holds the video width, height, rounded seconds and a brief accessible description. Use `context` for a short label when a clip shows a sample, a simulation or a preview. Omit `demo` for a text-only book. The build includes only referenced media. Keep source recordings, sample datasets and working files outside the public directory.
 
 ## Preview
 
@@ -29,7 +35,7 @@ node scripts/build-site.mjs
 
 Use a fresh destination for each build. Pass a path relative to the repository root to choose another output directory. The default is `_site`. The builder verifies the vendored Three.js modules against the lockfile, validates model headers and generates the page's script policy. Add new external scene data and styles to the asset list in `scripts/build-site.mjs`. Development previews, Blender working files and server code stay outside the Pages artifact.
 
-The browser checks in `tests/desk-navigation.mjs` and `tests/writing-quill.mjs` each take a fresh Playwright page and a preview URL. The latter blocks guestbook submissions. The Blender scripts document work on the original local master scenes. Those editable sources and reference studies are separate from the web exports.
+The browser checks in `tests/desk-navigation.mjs`, `tests/project-demos.mjs` and `tests/writing-quill.mjs` each take a fresh Playwright page and a preview URL. The demo check needs an H.264-capable browser such as Chrome. It plays each clip and simulates a failed request to check recovery. The writing check blocks guestbook submissions. The Blender scripts document work on the original local master scenes. Those editable sources and reference studies are separate from the web exports.
 
 GitHub Actions checks the API, applies the schema twice to a disposable PostgreSQL instance and runs the site suite before deploying from `main`. GitHub Pages serves the static site. The Express service deploys separately on Render.
 

@@ -29,12 +29,68 @@
 }
 .archive-ui button[data-leave]:not(.engraved-control){left:18px;transform:none}
 .archive-ui .archive-shelf-nav{top:auto;bottom:max(12px,env(safe-area-inset-bottom))}
-.archive-ui .archive-index{top:auto;bottom:4%;padding:0 18px;max-height:92dvh;z-index:2}
+.archive-ui .archive-index{
+  top:auto;bottom:4%;padding:0 16px;max-height:92dvh;z-index:2;
+  width:min(418px,100% - 28px);box-sizing:border-box;overscroll-behavior:contain;
+  scrollbar-color:#a48b56 #182019;scrollbar-width:thin;
+}
+.archive-index header{
+  position:sticky;top:0;z-index:1;display:grid;grid-template-columns:1fr auto;
+  align-items:center;background:#202b1f;padding:12px 0 10px;border-bottom:1px solid #97754655;
+}
+.archive-index .archive-search-label{margin:0 0 8px;font:17px/1.2 Georgia,serif;color:#f8eaca;letter-spacing:0}
+.archive-index [data-result-count]{margin-bottom:6px;color:#d9bd87;font:13px/1.4 Georgia,serif}
+.archive-index #archive-search{grid-column:1/-1}
+.archive-index [data-index-list]{gap:7px;margin-top:8px}
+.archive-index-row{display:flex;align-items:stretch;gap:6px}
+.archive-index-row [data-project]{flex:1;min-width:0;gap:12px;padding:7px 12px;overflow-wrap:anywhere}
+.archive-index-row [data-demo]{
+  display:flex;align-items:center;justify-content:center;gap:5px;padding:6px;
+  width:67px;color:#f4d28e;font:14px/1.1 Georgia,serif;
+}
+.archive-index-row small{display:block;font-size:12px;line-height:1.45;margin-top:3px}
+.archive-index .archive-index-award{display:block;font:14px/1.25 Georgia,serif;color:#edce8f}
+.archive-index-row button{scroll-margin:106px 0 76px}
+.archive-index-row button:focus-visible{outline-offset:1px}
+@media(max-width:420px){
+  .archive-ui .archive-index{padding:0 10px}
+  .archive-index-row [data-project]{gap:9px;padding:7px}
+  .archive-index-row [data-demo]{width:48px;flex-direction:column}
+  .archive-index-row .archive-index-binding{width:21px;height:36px}
+  .archive-index input{font-size:16px}
+}
 .archive-index footer{
   display:flex;justify-content:space-between;gap:6px;position:sticky;bottom:0;
   padding:12px 0;background:#192218;border-top:1px solid #97754655
 }
 .archive-index footer [data-hide-index]{margin-left:auto}
-
-.archive-index .archive-index-award{display:block}
-.archive-index [data-project]{scroll-margin-bottom:76px}
+.archive-shelf-heading{display:none}
+@media(max-aspect-ratio:2/3){
+  .archive-ui .archive-shelf-heading{
+    display:block;position:absolute;top:max(62px,25% - 23vw);left:0;right:0;
+    transform:translateY(-50%);text-align:center;text-shadow:0 2px 6px #100905;
+  }
+  .archive-shelf-heading h2{margin:0;color:#ffe9bb;font:normal clamp(27px,8vw,38px)/1.15 Georgia,serif}
+  .archive-ui [data-collection-shortcut]{
+    display:inline-flex;align-items:center;gap:6px;padding:0 10px;
+    color:#e4bd7d;font-size:16px;background:none;border:0;
+  }
+  .archive-shelf-heading svg{width:24px;height:24px}
+}
+/* On portrait screens the brass plates shrink below a readable size.
+   Keep the same two buttons in easy reach below the cabinet. */
+@media(max-aspect-ratio:4/5){
+  .archive-ui[data-view=bookshelf] button.engraved-control{
+    left:50%!important;top:auto!important;bottom:max(28px,env(safe-area-inset-bottom));
+    width:min(43vw,200px)!important;height:50px!important;transform:translateX(4%);
+    background:linear-gradient(#412c1a,#231509);border:1px solid #c79b61;color:#f7dca7;
+    box-shadow:inset 0 0 0 3px #24150c,inset 0 0 0 4px #a37c48,0 6px 15px #11090488;
+    font:clamp(15px,4.2vw,18px) Georgia,serif;
+  }
+  .archive-ui[data-view=bookshelf] button.engraved-control[data-leave]{transform:translateX(-104%)}
+  .archive-ui[data-view=bookshelf] button.engraved-control:is(:focus-visible,:hover){color:#fff3cb;border-color:#ffe8b5}
+}
+@media(max-height:500px){
+  .archive-index header{position:static}
+  .archive-index-row button{scroll-margin-top:8px}
+}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {projects,categories,filterProjects,shelfSlots,settleHeight} from '../Website/project-data.mjs';
 import {bookPose,adjacentIndex,resolveSelection,cameraJourneyPose} from '../Website/project-motion.mjs';
 import {SHELF_CAPACITY,bookDimensions,cataloguePage,searchProjects,youtubeId} from '../Website/project-catalogue.mjs';
+import {sections,collectionProjects} from '../Website/library/collection-index.mjs';
 
 test('each category returns only its projects, with no duplicates',()=>{
   assert.equal(new Set(projects.map(p=>p.id)).size,projects.length);
@@ -12,15 +13,33 @@ test('each category returns only its projects, with no duplicates',()=>{
     assert.equal(new Set(filtered.map(p=>p.id)).size,filtered.length);
     assert.ok(filtered.every(p=>category.id==='all'||(category.id==='awarded'?p.honor:p.categories.includes(category.id))));
   }
-  assert.deepEqual(filterProjects('ml').map(p=>p.id),['guardian-angel','gta-vi','atelier','ageii','motionbound','optiframe','equialgo']);
+  assert.deepEqual(filterProjects('ml').map(p=>p.id),['guardian-angel','gta-vi','hope-harvest','equialgo','atelier','ageii','motionbound','optiframe']);
 });
-test('the selected catalogue contains exactly the seventeen approved projects on two shelves',()=>{
-  const selected=['walkway','gta-vi','guardian-angel','ageii','motionbound','youmii','livejam','bartr','atelier','optiframe','equialgo','crest','neon-cat','ethereal-bow','mathwebsite','overcomplicate-it','alloprof-activity-studio'];
+test('the original seventeen volumes and Hope Harvest fit on two shelves',()=>{
+  const selected=['hope-harvest','walkway','gta-vi','guardian-angel','ageii','motionbound','youmii','livejam','bartr','atelier','optiframe','equialgo','crest','neon-cat','ethereal-bow','mathwebsite','overcomplicate-it','alloprof-activity-studio'];
   assert.deepEqual(projects.map(p=>p.id).sort(),selected.sort());
   const slots=shelfSlots(projects.length);
   assert.equal(slots.filter(s=>s.row===0).length,9);
-  assert.equal(slots.filter(s=>s.row===1).length,8);
+  assert.equal(slots.filter(s=>s.row===1).length,9);
   assert.equal(cataloguePage(projects).pages,1);
+});
+test('recognized projects lead the shelf and retain exact distinctions in search and shared links',()=>{
+  const recognized=collectionProjects('awarded');
+  assert.equal(sections[0].id,'awarded');
+  assert.deepEqual(projects.slice(0,recognized.length),recognized);
+  assert.deepEqual(Object.fromEntries(recognized.map(p=>[p.id,p.honor.label])),{
+    'guardian-angel':'Best Use of ElevenLabs',crest:'3rd · Brim Financial Challenge',
+    'gta-vi':'2nd overall',bartr:'1st overall · Best UI/UX',walkway:'Best Pitch',
+    'hope-harvest':'3rd overall',equialgo:'Top 4 finalist'
+  });
+  assert.equal(recognized.find(p=>p.id==='equialgo').honor.kind,'finalist');
+  for(const p of recognized){
+    assert.deepEqual(resolveSelection(projects,categories,'awarded',p.id),{category:'awarded',projectId:p.id});
+  }
+  for(const [query,id] of [['Women 2026','hope-harvest'],['16 pitch','walkway'],['equialgo finalist','equialgo'],['applETS 2026','gta-vi']]){
+    assert.deepEqual(searchProjects(recognized,query).map(p=>p.id),[id]);
+  }
+  assert.deepEqual(resolveSelection(projects,categories,'awarded','youmii'),{category:'all',projectId:'youmii'});
 });
 test('every filter arrangement fits the cabinet without book overlap',()=>{
   for(let count=1;count<=SHELF_CAPACITY;count++){

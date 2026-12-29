@@ -2,6 +2,10 @@
 // use another shelf set; they never shrink into unreadable, overlapping spines.
 export const SHELF_CAPACITY = 24;
 export const SPINE_PITCH = .142;
+export function matchesCategory(project,category){
+  if(category==='all'||category==='software')return true;
+  return category==='awarded'?Boolean(project.honor):project.categories.includes(category);
+}
 export function bookDimensions(project){
   const hash=[...project.id].reduce((n,c)=>n+c.charCodeAt(0),0);
   return {width:.34,height:.49+(hash%4)*.012,thickness:.108};
@@ -26,7 +30,7 @@ export function cataloguePage(items,requested=0,capacity=SHELF_CAPACITY){
 export function searchProjects(items,query){
   const normalize=s=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
   const words=normalize(query.trim()).split(/\s+/).filter(Boolean);
-  return items.filter(p=>{const haystack=normalize([p.title,...(p.aliases||[]),p.event,p.summary,...p.stack,p.honor?.label||''].join(' '));return words.every(w=>haystack.includes(w));});
+  return items.filter(p=>{const haystack=normalize([p.title,...(p.aliases||[]),p.event,p.year,p.summary,...p.stack,p.honor?.label||''].join(' '));return words.every(w=>haystack.includes(w));});
 }
 // Only a YouTube ID or a recognized YouTube URL can become an iframe source.
 export function youtubeId(value){

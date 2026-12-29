@@ -1,3 +1,5 @@
+import {matchesCategory} from './project-catalogue.mjs';
+
 // Shared, deterministic motion. Distances are in the Blender scene's metres.
 export const clamp01 = value => Math.max(0, Math.min(1, value));
 export const smooth = value => {
@@ -50,6 +52,6 @@ export function resolveSelection(projects, categories, requestedCategory, reques
   let category = categories.some(c => c.id === requestedCategory) ? requestedCategory : 'all';
   const project = projects.find(p => p.id === requestedProject) || null;
   // A shared project link always opens its book, even with a stale filter.
-  if (project && category !== 'all' && !(category==='awarded'?project.honor:project.categories.includes(category))) category = 'all';
+  if (project && !matchesCategory(project,category)) category = 'all';
   return { category, projectId: project?.id || null };
 }

@@ -18,7 +18,9 @@ export function readingFrame(width, height, progress, focus = 0, pan = 0) {
   // slides along the same plane, keeping the camera still even on a phone.
   const footer = Math.min(height*.23, width <= 700 ? 66 : 82);
   const visibleHeight = DIMENSIONS.height * scale / (.93 - footer/height);
-  const fit = pages => Math.max(visibleHeight * (pages === 1 ? .81 : 1), pageWidth * pages / (aspect * .939));
+  // The automatic portrait view keeps the full page above the toolbar.
+  // On wide screens a manually enlarged page can extend past the frame.
+  const fit = pages => Math.max(visibleHeight * (pages === 1 && aspect > .8 ? .81 : 1), pageWidth * pages / (aspect * .939));
   const span = fit(2) + (fit(1) - fit(2)) * focus;
   const zoom = smooth((progress - .52) / .48);
   const tangent = shelf + (span/(2*distance) - shelf) * zoom;

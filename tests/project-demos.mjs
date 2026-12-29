@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import {projects,filterProjects} from '../Website/project-data.mjs';
+
+// Use a fresh Playwright page and a local development or Pages build URL.
+export async function verifyProjectDemos(page, url, snapshot = async () => {}) {
+  const requests = [];
+  const errors = [];
+  const index = page.locator('#archive-index');
+  const reader = page.locator('.immersive-reader');
+  const player = page.locator('.project-cinema');
+  const search = index.getByRole('searchbox');
+  const state = () => page.evaluate(() => window.projectArchive.state);
+  const escape = () => page.keyboard.press('Escape');
+  const playing = () => page.waitForFunction(() => {
+    const video = document.querySelector('.project-cinema[open] video');
+    return video && !video.paused && video.currentTime > .1;
+  });
+  const pressIndex = () => page.locator('.archive-ui [data-index]').click();
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => {
+    if (r.url().includes('/project-assets/demos/')) requests.push(r.url());
+  });
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto(new URL('?projects=bookshelf',url).href,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => window.projectArchive?.state?.active && window.projectArchive.state.phase === 'idle',null,{timeout:150000});
+  assert.equal((await state()).visible.length,projects.length);
+  await pressIndex();
+  await index.waitFor();
+  assert.equal(await index.locator('[data-project]').count(),projects.length);
+  assert.equal(requests.length,0);
+  await snapshot('project-index');
+  for (const project of projects.filter(p => p.video?.src)) {
+    const play = index.locator('[data-demo="'+project.id+'"]');
+    await play.click();
+    await playing();
+    const data = await player.locator('video').evaluate(v => ({
+      src:v.getAttribute('src'), width:v.videoWidth, height:v.videoHeight,
+      seconds:Math.round(v.duration), muted:v.muted
+    }));
+    const {src,width,height,seconds} = project.video;
+    assert.deepEqual(data,{src,width,height,seconds,muted:true});
+    await escape();
+    await player.waitFor({state:'hidden'});
+    assert.equal(await player.locator('video').count(),0);
+    assert.equal(await play.evaluate(el => document.activeElement===el),true);
+  }
+  await search.fill('definitely no such project');
+  await index.locator('.archive-empty').waitFor();
+  await search.fill('IVADO');
+  const result = index.locator('[data-demo]');
+  assert.equal(await result.getAttribute('data-demo'),'equialgo');
+  await page.route('**/demos/equialgo.mp4',r=>r.abort(),{times:1});
+  await result.click();
+  await player.getByText('Try again').click();
+  await playing();
+  await player.getByRole('button',{name:'Pause',exact:true}).click();
+  const clip = player.locator('video');
+  assert.equal(await clip.evaluate(el => el.paused),true);
+  const slider = player.getByRole('slider');
+  await slider.press('Home');
+  assert.equal(await clip.evaluate(el => el.currentTime),0);
+  await slider.press('ArrowRight');
+  assert.ok(await clip.evaluate(el => el.currentTime)>0);
+  await slider.press('End');
+  await player.getByRole('button',{name:'Replay',exact:true}).click();
+  await playing();
+  await player.getByRole('button',{name:'Close demo'}).click();
+  assert.equal(await search.inputValue(),'IVADO');
+  await search.fill('');
+  await escape();
+  await page.locator('[data-catalogue].archive-cabinet-target').click();
+  await page.locator('.collection-index [data-section="awarded"]').click();
+  await page.waitForFunction(() => window.projectArchive.state.filter==='awarded' && window.projectArchive.state.phase==='idle');
+  assert.deepEqual((await state()).visible.sort(),filterProjects('awarded').map(p=>p.id).sort());
+  await snapshot('awarded-shelf');
+  await pressIndex();
+  await index.locator('[data-project="walkway"]').click();
+  await reader.waitFor();
+  await reader.locator('[data-demo]').click();
+  await playing();
+  await escape();
+  assert.equal((await state()).selected,'walkway');
+  await reader.locator('[data-edition]').click();
+  assert.equal(await reader.locator('[data-demo]').count(),0);
+  await reader.locator('[data-edition]').click();
+  await page.setViewportSize({width:390,height:844});
+  await reader.locator('[data-next]').waitFor();
+  await snapshot('walkway-overview');
+  await reader.locator('[data-next]').click();
+  await reader.locator('[data-prev]').click();
+  await reader.locator('[data-demo]').click();
+  await playing();
+  await page.mouse.click(4,4);
+  await player.waitFor({state:'hidden'});
+  await reader.locator('[data-return]').click();
+  await index.waitFor();
+  assert.equal(await index.locator('[data-project="walkway"]').evaluate(e=>e===document.activeElement),true);
+  await search.fill('McGill');
+  await index.locator('[data-index-filter]').click();
+  await index.waitFor();
+  assert.equal((await state()).phase,'idle');
+  assert.equal(await search.inputValue(),'McGill');
+  await search.fill('');
+  assert.equal(await index.locator('[data-project]').count(),projects.length);
+  await index.locator('[data-index-filter]').click();
+  await index.waitFor();
+  assert.equal(await index.locator('[data-project]').count(),filterProjects('awarded').length);
+  await snapshot('awarded-index');
+  await index.locator('[data-hide-index]').click();
+  await page.locator('[data-collection-shortcut]').click();
+  await index.waitFor();
+  assert.equal(await index.locator('[data-project]').count(),projects.length);
+  await escape();
+  await page.keyboard.press('Home');
+  assert.ok((await page.locator('.archive-book-target:focus').getAttribute('aria-label')).includes(projects[0].title));
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await reader.waitFor();
+  assert.equal((await state()).selected,projects[1].id);
+  await escape();
+  await index.waitFor({state:'hidden'});
+  assert.deepEqual(errors,[]);
+}

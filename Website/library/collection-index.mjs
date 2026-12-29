@@ -1,6 +1,7 @@
-import {projects} from '../project-data.mjs';
+import {projects,filterProjects} from '../project-data.mjs';
 
 const icons={
+ awarded:'<path d="M7 3h10v6a5 5 0 0 1-10 0Zm0 2H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v4m-4 3h8m-7 0 1-3h4l1 3"/>',
  book:'<path d="M12 6C8 3 4 4 2 5v15c3-2 7-2 10 0 3-2 7-2 10 0V5c-2-1-6-2-10 1Zm0 0v14M5 8l4 1M15 9l4-1M5 12l4 1M15 13l4-1"/>',
  ml:'<path d="m6 6 12 12M6 18 18 6M6 6h12v12H6Z"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/>',
  software:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/>',
@@ -12,11 +13,12 @@ const icons={
 };
 export const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.book}</svg>`;
 export const sections=[
- {id:'ml',title:'Machine learning',description:'Vision, intelligence & prediction',number:'I'},
- {id:'software',title:'Software engineering',description:'The complete software portfolio',number:'II'},
- {id:'mobile',title:'Mobile',description:'Experiences made for your pocket',number:'III'}
+ {id:'awarded',title:'Awarded projects',number:'I'},
+ {id:'ml',title:'Machine learning',description:'Vision, intelligence & prediction',number:'II'},
+ {id:'software',title:'Software engineering',description:'The complete software portfolio',number:'III'},
+ {id:'mobile',title:'Mobile',description:'Experiences made for your pocket',number:'IV'}
 ];
-export const collectionProjects=id=>projects.filter(p=>id==='all'||id==='software'||p.categories.includes(id));
+export const collectionProjects=filterProjects;
 const el=(tag,className,text)=>{const e=document.createElement(tag);if(className)e.className=className;if(text)e.textContent=text;return e;};
 
 export function createCollectionIndex({scene,onChange=()=>{},onHome=()=>{},onSelect=null}){
@@ -43,7 +45,7 @@ export function createCollectionIndex({scene,onChange=()=>{},onHome=()=>{},onSel
  function select(id){
   if(onSelect){chosen=id;notify();close();onSelect(id);return;}
   chosen=id;mode='projects';dialog.dataset.mode=mode;const section=sections.find(s=>s.id===id);const list=collectionProjects(id);
-  q('.index-eyebrow').textContent=section?`COLLECTION ${section.number} / III`:'THE COMPLETE LIBRARY';q('#index-heading').textContent=section?.title||'All projects';q('.index-subtitle').textContent=`${list.length} projects · choose a volume to explore`;
+  q('.index-eyebrow').textContent=section?`COLLECTION ${section.number} / ${sections.at(-1).number}`:'THE COMPLETE LIBRARY';q('#index-heading').textContent=section?.title||'All projects';q('.index-subtitle').textContent=`${list.length} projects · choose a volume to explore`;
   body.replaceChildren();const back=el('button','index-back');back.innerHTML=`${icon('back')}<span>All collections</span>`;back.onclick=()=>renderCategories(true);body.append(back);
   const projectList=el('div','index-projects');for(const p of list){const link=el('a','index-project');const params=new URLSearchParams({projects:'bookshelf',project:p.id});if(id!=='all'&&id!=='software')params.set('category',id);link.href='../?'+params;const spine=el('span','index-spine');spine.style.setProperty('--spine',p.color||'#384b3e');spine.innerHTML=icon('book');const copy=el('span','index-project-copy');copy.append(el('strong','',p.title),el('span','',p.subtitle));const arrow=el('span','project-arrow');arrow.innerHTML=icon('arrow');link.append(spine,copy,arrow);projectList.append(link);}body.append(projectList);body.scrollTop=0;notify();position();q('#index-heading').focus({preventScroll:true});
  }

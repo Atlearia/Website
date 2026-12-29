@@ -10,27 +10,31 @@ function fitQuad(el,p,w,h){
  const a=p1.x-p0.x+g*p1.x,b=p3.x-p0.x+k*p3.x,d=p1.y-p0.y+g*p1.y,e=p3.y-p0.y+k*p3.y;
  el.style.width=w+'px';el.style.height=h+'px';el.style.transform=`matrix3d(${a/w},${d/w},0,${g/w},${b/h},${e/h},0,${k/h},0,0,1,0,${p0.x},${p0.y},0,1)`;
 }
-export function createImmersiveReader({camera,onReturn,reduced}){
+export function createImmersiveReader({camera,onReturn,reduced,player,portrait}){
  const root=document.createElement('section');root.className='immersive-reader';root.hidden=true;root.setAttribute('aria-label','Project overview');
- root.innerHTML='<div class="folio-actions"></div><div class="folio-accessible archive-sr-only"></div><nav class="folio-navigation" aria-label="Project overview controls"><button data-return>← Return book</button><div><button data-prev hidden aria-label="Focus overview">Title</button><span data-page role="status" aria-live="polite"></span><button data-next hidden aria-label="Focus implementation">Details</button></div><button data-edition hidden>Text edition</button><button data-focus>Focus a page</button></nav>';
+ root.innerHTML='<div class="folio-actions"></div><div class="folio-accessible archive-sr-only"></div><nav class="folio-navigation" aria-label="Project overview controls"><button data-return>← Return book</button><div><button data-prev hidden>← Overview</button><span data-page role="status" aria-live="polite"></span><button data-next hidden>Details →</button></div><button data-edition hidden>Text edition</button><button data-focus>Focus a page</button></nav>';
  document.body.append(root);
  const $=s=>root.querySelector(s),actions=$('.folio-actions');
  let currentOptions={};
- let book=null,leaves=[],ink=[],page=0,single=false,focus=0,pan=0,original=[],mediaNode=null,visibleActions=[],cornerMeshes=[];
+ let book=null,leaves=[],ink=[],page=0,single=false,focus=0,pan=0,original=[],visibleActions=[],cornerMeshes=[];
  function visiblePages(){return single?[page]:[0,1];}
  function setMap(mesh,map){mesh.material.map=map;mesh.material.emissiveMap=map;mesh.material.needsUpdate=true;}
  function pageMesh(side){return book.folio.pages.find(m=>m.name.includes(side));}
- function clearMedia(){if(mediaNode){visibleActions=visibleActions.filter(a=>a.el!==mediaNode);mediaNode.pause?.();mediaNode.remove();mediaNode=null;}}
  function bindPages(){setMap(pageMesh('left'),ink[0].map);setMap(pageMesh('right'),ink[1].map);cornerMeshes.forEach(m=>m.visible=!!leaves[0].media);}
  function rebuildActions(){
-  clearMedia();actions.replaceChildren();visibleActions=[];
+  actions.replaceChildren();visibleActions=[];
   for(const i of visiblePages())for(const a of ink[i].actions){
    const el=document.createElement(a.kind==='link'?'a':'button');el.className='folio-paper-action';el.setAttribute('aria-label',a.label);el.title=a.label;el.style.visibility='hidden';
    if(a.kind==='link'){el.href=a.href;el.target='_blank';el.rel='noopener noreferrer';}
-   else{el.type='button';el.onclick=()=>a.kind==='video'?play(a,i):navigate(a.kind==='previous'?-1:1);}
+   else if(a.kind==='video'){
+    el.type='button';el.dataset.demo=book.project.id;
+    el.setAttribute('aria-haspopup','dialog');
+    el.onclick=()=>player.open(book.project,a.media,el);
+   }else{el.type='button';el.onclick=()=>navigate(a.kind==='previous'?-1:1);}
    actions.append(el);visibleActions.push({el,a,i});
   }
-  $('[data-prev]').hidden=!single;$('[data-next]').hidden=!single;$('[data-prev]').disabled=single&&page===0;$('[data-next]').disabled=single&&page===1;
+  $('[data-prev]').hidden=!single||page===0;$('[data-next]').hidden=!single||page===1;
+  $('[data-edition]').hidden=(single&&page===1)||!(book.project.video||currentOptions.sampleMedia);
   $('[data-page]').parentElement.hidden=!single;
   $('[data-page]').textContent=single?(page===0?'Overview':'Technical details'):'';
   $('[data-focus]').textContent=single?'Both pages':'Enlarge text';
@@ -39,19 +43,15 @@ export function createImmersiveReader({camera,onReturn,reduced}){
   if(leaves[1].links.length>3){const nav=document.createElement('nav');nav.className='folio-extra-links';nav.setAttribute('aria-label','More project links');for(const link of leaves[1].links.slice(3)){const a=document.createElement('a');a.href=link.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.label+' ↗';nav.append(a);}root.append(nav);}
   for(const i of visiblePages()){
    const article=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent=leaves[i].title;
-   p.textContent=[leaves[i].body,leaves[i].features?.join(' '),leaves[i].stack?.join(', '),leaves[i].note].filter(Boolean).join(' ');article.append(h,p);$('.folio-accessible').append(article);
+   const recognition=i===0?[book.project.event,book.project.year,book.project.honor?.label].filter(Boolean).join(' · '):'';
+   p.textContent=[recognition,leaves[i].body,leaves[i].features?.join(' '),leaves[i].stack?.join(', '),leaves[i].note].filter(Boolean).join(' ');article.append(h,p);$('.folio-accessible').append(article);
   }
- }
- function play(a,i){
-  clearMedia();const m=a.media;mediaNode=document.createElement(m.type==='file'?'video':'iframe');mediaNode.className='folio-film';
-  mediaNode.setAttribute('aria-label',m.title);mediaNode.title=m.title;mediaNode.src=m.src;
-  if(m.type==='file'){mediaNode.controls=true;mediaNode.playsInline=true;mediaNode.play().catch(()=>{});}else{mediaNode.allow='autoplay; fullscreen; picture-in-picture';mediaNode.allowFullscreen=true;mediaNode.referrerPolicy='strict-origin-when-cross-origin';}
-  actions.append(mediaNode);visibleActions.push({el:mediaNode,a,i});layout();
  }
  function navigate(direction){
   if(root.hidden||!single)return;
   const next=page+direction;if(next<0||next>1)return;
   page=next;rebuildActions();
+  $(page?'[data-prev]':'[data-next]').focus({preventScroll:true});
  }
  function surface(i,x,y){
   let u=x/768,v=1-y/1024;const left=i%2===0;if(left)u=1-u;
@@ -62,7 +62,8 @@ export function createImmersiveReader({camera,onReturn,reduced}){
  function layout(){if(root.hidden)return;book.group.updateWorldMatrix(true,true);for(const {el,a,i}of visibleActions){fitQuad(el,[[a.x,a.y],[a.x+a.w,a.y],[a.x+a.w,a.y+a.h],[a.x,a.y+a.h]].map(([x,y])=>surface(i,x,y)),a.w,a.h);el.style.visibility='visible';}}
  // The same maps stay on the physical leaves from extraction through return.
  function hide(){
-  clearMedia();actions.replaceChildren();visibleActions=[];
+  if(!root.hidden)player.close();
+  actions.replaceChildren();visibleActions=[];
   root.hidden=true;single=false;document.body.classList.remove('immersive-reading');
  }
  function close(){
@@ -82,11 +83,11 @@ export function createImmersiveReader({camera,onReturn,reduced}){
   ink=leaves.map((leaf,i)=>paintReadingLeaf(book.project,leaf,i));
   bindPages();
   old.forEach(p=>p.map.dispose());
-  $('[data-edition]').hidden=!(book.project.video||options.sampleMedia);
   $('[data-edition]').textContent=options.edition==='text'?'Film edition':'Text edition';
  }
  function prepare(value,options={}){
-  close();book=value;book.reading=true;page=0;
+  close();book=value;book.reading=true;page=0;single=portrait.matches;
+  $('[data-return]').textContent=options.fromIndex?'← Index':'← Return book';
   original=book.folio.pages.map(mesh=>({mesh,map:mesh.material.map}));
   book.group.traverse(m=>{if(m.name.includes('folio ·')&&m.name.includes('corner'))cornerMeshes.push(m);});
   printEdition(options);
@@ -105,7 +106,12 @@ export function createImmersiveReader({camera,onReturn,reduced}){
   rebuildActions();
  };
  $('[data-focus]').onclick=()=>{single=!single;page=single?1:0;rebuildActions();};
- document.addEventListener('keydown',e=>{if(root.hidden||e.target instanceof HTMLInputElement||e.target.closest?.('video,iframe'))return;if((single&&['ArrowRight','ArrowLeft'].includes(e.key))||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape')onReturn();else navigate(e.key==='ArrowRight'?1:-1);}},true);
+ portrait.addEventListener('change',()=>{
+  if(!book)return;
+  single=portrait.matches;
+  if(!root.hidden)rebuildActions();
+ });
+ document.addEventListener('keydown',e=>{if(root.hidden||player.active||e.target instanceof HTMLInputElement)return;if((single&&['ArrowRight','ArrowLeft'].includes(e.key))||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape')onReturn();else navigate(e.key==='ArrowRight'?1:-1);}},true);
  return {
   prepare,open,hide,close,navigate,layout,
   get active(){return !root.hidden;},

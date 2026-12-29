@@ -1,3 +1,5 @@
+import { projects } from '../Website/project-data.mjs';
+import { bookMedia } from '../Website/library/reading-content.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -23,6 +25,15 @@ const files = new Set([
     'magic-laurel-leaf.json', 'cotton-paper.png', 'weathering/brass-color.png',
     'weathering/brass-normal.png'].map(file => 'project-assets/' + file),
 ]);
+
+// Stage only referenced project media, leaving raw footage and unused edits out.
+for (const project of projects) {
+  const media = bookMedia(project);
+  if (project.video && !media) throw Error('Invalid video for ' + project.id);
+  if (media?.type !== 'file') continue;
+  files.add(media.src.slice(2));
+  if (media.poster) files.add(media.poster.slice(2));
+}
 
 function addImports(file, code) {
   for (const [,specifier] of code.matchAll(/\b(?:from\s*|import\s*(?:\(\s*)?)['"]([^'"]+)['"]/g)) {

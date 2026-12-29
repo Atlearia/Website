@@ -1,3 +1,5 @@
+import {youtubeId} from '../project-catalogue.mjs';
+
 // The book's content contract. Null media produces a complete text edition.
 export function safeBookLink(value){
   try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)?url.href:null;}catch{return null;}
@@ -10,15 +12,23 @@ export function bookLinks(project){
     return [{href,label:link.label||source,source}];
   });
 }
+// Only files beneath the public project assets folder belong in the site build.
 export function bookMedia(project){
-  const raw=project.video;if(!raw)return null;
+  const raw=project.video;
+  if(!raw)return null;
+  const title=raw.title||project.title+' · project demo';
   if(typeof raw==='object'){
-    const src=raw.src?.startsWith('./project-assets/')?raw.src:safeBookLink(raw.src);
-    return src?{type:'file',src,title:raw.title||`${project.title} · project film`}:null;
+    const {src,poster,width,height,seconds,description,context}=raw;
+    if(typeof src!=='string'||!/^\.\/project-assets\/(?:[\w-]+\/)*[\w-]+\.mp4$/.test(src))return null;
+    const cover=typeof poster==='string'&&/^\.\/project-assets\/(?:[\w-]+\/)*[\w-]+\.(?:webp|png|jpg)$/.test(poster)?poster:null;
+    return {type:'file',src,title,poster:cover,width,height,seconds,description,context};
   }
-  let id=/^[\w-]{11}$/.test(raw)?raw:null;
-  try{const u=new URL(raw),h=u.hostname.replace(/^www\./,'');if(h==='youtu.be')id=u.pathname.slice(1);else if(['youtube.com','youtube-nocookie.com'].includes(h))id=u.searchParams.get('v')||u.pathname.split('/embed/')[1];}catch{}
-  return id&&/^[\w-]{11}$/.test(id)?{type:'youtube',src:`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,title:`${project.title} · project film`}:null;
+  const id=youtubeId(raw);
+  return id?{type:'youtube',src:'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0',title}:null;
+}
+export function playLabel(project,media){
+  const name=media.sample?'sample film':project.title+' demo';
+  return 'Play '+name+(media.seconds?', '+media.seconds+' seconds':'');
 }
 export function readingLeaves(project,{edition='auto',sampleMedia=null}={}){
   const media=edition==='text'?null:(bookMedia(project)||sampleMedia);

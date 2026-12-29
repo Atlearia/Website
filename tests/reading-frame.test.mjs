@@ -13,6 +13,27 @@ test('each project supplies its own engraving sequence',()=>{
   }
 });
 
+test('portrait readers keep either complete page above the controls',()=>{
+  for(const [width,height] of [[320,568],[390,844],[768,1024],[800,1000]]){
+    for(const direction of [-1,1]){
+      const frame=readingFrame(width,height,1,1,direction);
+      const camera=new PerspectiveCamera(frame.fov,width/height,.01,100);
+      camera.position.fromArray(shelfEye);
+      camera.lookAt(...shelfAim);
+      camera.updateMatrixWorld();
+      for(const edge of [0,1])for(const side of [-1,1]){
+        const corner=new Vector3(
+          frame.offsetX+direction*edge*DIMENSIONS.width*frame.scale,
+          frame.offsetY+side*DIMENSIONS.height*frame.scale/2,0
+        ).applyQuaternion(camera.quaternion).add(new Vector3(...frame.center)).project(camera);
+        assert.ok(Math.abs(corner.x)<1);
+        const y=(1-corner.y)*height/2;
+        assert.ok(y>0 && y<height-62, 'paper touches controls at '+width+'×'+height);
+      }
+    }
+  }
+});
+
 for(const [width,height] of [[1440,900],[1200,800],[820,620],[390,844],[844,390]]){
   test('fixed sightline and continuous zoom with clear cover at '+width+'×'+height,()=>{
     const camera=new PerspectiveCamera(34,width/height,.01,100);
