@@ -1,28 +1,13 @@
-import pg from 'pg';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-import dotenv from 'dotenv';
+import pool from './db.js';
+import { applySchema } from './schema.js';
 
-dotenv.config();
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-async function migrate() {
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-
-  try {
-    const sql = readFileSync(join(__dirname, 'schema.sql'), 'utf-8');
-    await pool.query(sql);
-    console.log('Migration complete');
-  } catch (err) {
-    // Connection errors can contain tenant names, hosts and supplied usernames.
-    const code = err instanceof Error && 'code' in err ? String(err.code) : '';
-    console.error('Database migration failed', /^[A-Z0-9_]{3,24}$/.test(code) ? code : '');
-    process.exitCode = 1;
-  } finally {
-    await pool.end();
-  }
+// CI and manual migrations must still fail immediately on a database error.
+try {
+  await applySchema();
+  console.log('Migration complete');
+} catch {
+  console.error('Database migration failed');
+  process.exitCode = 1;
+} finally {
+  await pool.end();
 }
-
-migrate();

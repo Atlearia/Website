@@ -146,8 +146,41 @@
       text-shadow: 0 0 18px rgba(232, 196, 124, 0.15);
     }
 
-    #loader.failed .loader-feedback {
-      padding-top: 28px;
+    /* A real HTML link also works if scripting or the scene bundle is blocked. */
+    #loader:is(.static, .failed, .slow) {
+      overflow: auto;
+      justify-content: safe center;
+    }
+    #loader:is(.static, .failed, .slow) .loader-art {
+      width: min(76vw, 43svh, 370px);
+    }
+    #loader:is(.static, .failed) .loader-art video,
+    #loader:is(.static, .failed) :is(.loader-progress-bar, .loader-percent, #loader-status),
+    #loader:not(.static, .failed, .slow) .loader-actions,
+    #loader:not(.static, .failed) .loader-message { display: none; }
+    #loader:is(.static, .failed) #loader-tree-complete[hidden] { display: block; }
+    #loader:is(.static, .failed) .loader-feedback {
+      width: min(90vw, 510px);
+      text-align: center;
+    }
+    .loader-message {
+      font: 400 15px/1.6 'Inter', sans-serif;
+      color: #d3c5b1;
+      text-wrap: balance;
+    }
+    .loader-message strong {
+      display: block;
+      margin-bottom: 12px;
+      color: #f3dfb9;
+      font: 500 clamp(30px, 5vw, 42px)/1.08 'Cormorant Garamond', Georgia, serif;
+    }
+    .loader-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 22px 0 16px;
     }
 
     /* A single frame-driven fill keeps the bar and number in sync. */
@@ -198,15 +231,20 @@
       font: 13px/1.5 'Inter', sans-serif;
     }
 
-    #loader-retry {
-      margin-top: 16px;
-      padding: 10px 20px;
+    .loader-actions > * {
+      text-decoration: none;
+      font: 500 14px/20px 'Inter', sans-serif;
+      padding: 12px 18px;
       border: 1px solid rgba(232, 196, 124, 0.5);
       border-radius: 6px;
       color: #e8c47c;
       background: transparent;
       cursor: pointer;
     }
+    .loader-actions a { color: #211709; background: #e8c47c; }
+    .loader-actions a:hover { background: #f9db9d; }
+    #loader-retry:hover { border-color: #e8c47c; }
+    .loader-actions > :focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 
     .loader-progress-bar.indeterminate .loader-progress-fill {
       width: 35% !important;
@@ -1039,7 +1077,7 @@
 
 <body>
   <!-- Loading screen -->
-  <div id="loader">
+  <div id="loader" class="static">
     <div class="loader-content">
       <div class="loader-art">
         <video id="loader-tree-video" src="assets/tree-sparks.mp4" poster="assets/tree-sparks-start.webp" muted playsinline preload="auto"
@@ -1052,7 +1090,14 @@
           <div class="loader-progress-fill" id="progress-fill"></div>
         </div>
         <div id="loader-status" role="status">Starting…</div>
-        <button id="loader-retry" type="button" hidden>Try again</button>
+        <p class="loader-message" role="alert">
+          <strong>Oops, my 3D room couldn’t load.</strong>
+          You can still explore my projects and watch the demos.
+        </p>
+        <div class="loader-actions">
+          <a id="loader-projects" href="/projects/">View my projects <span aria-hidden="true">→</span></a>
+          <button id="loader-retry" type="button" hidden>Try again</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1108,7 +1153,8 @@
           <button type="button" class="gb-modal-close" aria-label="Close letter" aria-keyshortcuts="Escape">← Back</button>
           <span class="gb-char-count" id="gb-char-count">0 / 500</span>
           <span class="gb-status" id="gb-status" role="status"></span>
-          <button class="gb-send-btn" id="gb-send">Open email ↗</button>
+          <button type="button" id="gb-draft" hidden>Open email ↗</button>
+          <button type="button" class="gb-send-btn" id="gb-send">Send →</button>
         </div>
       </div>
     </div>
@@ -1155,7 +1201,7 @@
     // Keep keyboard focus in the message form until it closes.
     window.addEventListener('keydown', (e) => {
       if(e.key==='Tab' && document.querySelector('#guestbook-modal.open')){
-        const controls=document.querySelectorAll('#guestbook-modal :is(button,input,textarea):not([disabled])');
+        const controls=document.querySelectorAll('#guestbook-modal :is(button,input,textarea):not([hidden],[disabled])');
         const first=controls[0],last=controls[controls.length-1];
         if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
         if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
@@ -1177,6 +1223,7 @@
     }
     document.querySelector('.gb-modal-close').addEventListener('click', closeGuestbook);
     document.querySelector('#gb-send').addEventListener('click', sendGuestbook);
+    document.querySelector('#gb-draft').addEventListener('click', openEmailDraft);
     document.querySelector('.admin-login-close').addEventListener('click', closeAdminLogin);
     document.querySelector('#admin-login-submit').addEventListener('click', submitAdminLogin);
     document.querySelector('.admin-log-close').addEventListener('click', closeVisitorLog);
@@ -1189,32 +1236,52 @@
 
     const GB_API = 'https://ningye-api.onrender.com/api/guestbook';
 
-    // Keep the action stable while the writer is editing. The same address
-    // is published in Resume.pdf. Only the writer can open their mail app.
+    // Share one wake-up across page load, opening a letter and sending it.
+    // Only the read-only health check is safe to retry automatically.
+    const LOCAL_MODE = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
     const contactAddress = 'ning.ye@mail.concordia.ca';
-    let acceptsLetters = false;
-    function setLetterDelivery(direct) {
-      const button = document.getElementById('gb-send');
-      button.dataset.delivery = direct ? 'guestbook' : 'email';
-      button.textContent = direct ? 'Send →' : 'Open email ↗';
+    const sendBtn = document.getElementById('gb-send');
+    const draftBtn = document.getElementById('gb-draft');
+    const statusEl = document.getElementById('gb-status');
+    const nameEl = document.getElementById('gb-name');
+    const emailEl = document.getElementById('gb-email');
+    const msgEl = document.getElementById('gb-message');
+    sendBtn.hidden = LOCAL_MODE;
+    draftBtn.hidden = !LOCAL_MODE;
+    draftBtn.classList.toggle('gb-send-btn', LOCAL_MODE);
+    let deliveryCheck, readyUntil = 0;
+    function checkDelivery() {
+      return deliveryCheck ??= probeDelivery().then(ready => {
+        readyUntil = ready ? Date.now() + 60000 : 0;
+        return ready;
+      }).finally(() => { deliveryCheck = null; });
     }
 
-    async function checkDelivery() {
-      const check = new AbortController();
-      const timer = setTimeout(() => check.abort(), 8000);
-      try {
-        const response = await fetch(new URL('/health', GB_API), {
-          signal: check.signal, cache: 'no-store', credentials: 'omit',
-          redirect: 'error', referrerPolicy: 'no-referrer',
-        });
-        if (!response.ok) return false;
-        const service = await response.json();
-        return service.status === 'ok' && service.guestbook === true;
-      } catch {
-        return false;
-      } finally {
-        clearTimeout(timer);
+    async function probeDelivery() {
+      const deadline = Date.now() + 65000;
+      for (const delay of [0, 1000, 3000, 6000, 12000, 18000, 20000]) {
+        if (Date.now() + delay >= deadline) break;
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        if (Date.now() >= deadline) break;
+        const check = new AbortController();
+        const timer = setTimeout(() => check.abort(), deadline - Date.now());
+        try {
+          const response = await fetch(new URL('/health', GB_API), {
+            signal: check.signal, cache: 'no-store', credentials: 'omit',
+            redirect: 'error', referrerPolicy: 'no-referrer',
+          });
+          if (response.ok) {
+            const service = await response.json();
+            return service.status === 'ok' && service.guestbook === true;
+          }
+          if (response.status < 500) break;
+        } catch {
+          if (check.signal.aborted || !navigator.onLine) break;
+        } finally {
+          clearTimeout(timer);
+        }
       }
+      return false;
     }
 
     // ── Admin state ──
@@ -1223,12 +1290,35 @@
     let __adminToken = null;
     let loginRequest, logRequest;
 
-    let returnTo, closeTimer;
+    let returnTo, closeTimer, pendingLetter, posting = false, revision = 0;
+    function letterStatus(text, kind = '') {
+      statusEl.textContent = text;
+      statusEl.className = 'gb-status' + (kind ? ' ' + kind : '');
+    }
+    function cancelPendingLetter() {
+      if (!pendingLetter) return;
+      pendingLetter = null;
+      sendBtn.disabled = false;
+      letterStatus('');
+    }
     function openGuestbook(onScroll=false) {
       const modal = document.getElementById('guestbook-modal');
       clearTimeout(closeTimer);
       returnTo=document.activeElement;
-      if (!document.getElementById('gb-send').disabled) setLetterDelivery(acceptsLetters);
+      if (!LOCAL_MODE && !posting) {
+        if (!statusEl.classList.contains('error')) draftBtn.hidden = true;
+        const check = checkDelivery();
+        // Keep the primary action stable. Offer a separate way to write if
+        // waking the service takes time or the database is unavailable.
+        const offerDraft = () => {
+          if (modal.classList.contains('open') && !posting) draftBtn.hidden = false;
+        };
+        const slow = setTimeout(offerDraft, 3000);
+        check.then(ready => {
+          clearTimeout(slow);
+          if (!ready) offerDraft();
+        });
+      }
       modal.classList.toggle('on-scroll',onScroll);
       modal.hidden=false;
       modal.inert=false;
@@ -1239,6 +1329,7 @@
     function closeGuestbook() {
       const modal=document.getElementById('guestbook-modal');
       if(!modal.classList.contains('open'))return;
+      cancelPendingLetter();
       modal.classList.remove('open');
       modal.inert=true;
       const restore=returnTo;
@@ -1257,110 +1348,112 @@
       });
     });
 
-    // char counter
-    document.addEventListener('DOMContentLoaded', () => {
-      const textarea = document.getElementById('gb-message');
+    function updateCounter() {
       const counter = document.getElementById('gb-char-count');
-      textarea.addEventListener('input', () => {
-        const status=document.getElementById('gb-status');
-        if(status.classList.contains('error')||status.classList.contains('success')){
-          status.textContent='';
-          status.className='gb-status';
-        }
-        const len = textarea.value.length;
-        counter.textContent = len + ' / 500';
-        counter.className = 'gb-char-count' + (len > 480 ? ' over' : len > 400 ? ' warn' : '');
+      const len = msgEl.value.length;
+      counter.textContent = len + ' / 500';
+      counter.className = 'gb-char-count' + (len > 480 ? ' over' : len > 400 ? ' warn' : '');
+    }
+    for (const field of [nameEl, emailEl, msgEl]) {
+      field.addEventListener('input', () => {
+        revision++;
+        if (pendingLetter) {
+          cancelPendingLetter();
+          letterStatus('Draft changed. Press Send when ready.');
+        } else if (!posting) letterStatus('');
+        if (field === msgEl) updateCounter();
       });
-    });
+    }
 
-    async function sendGuestbook() {
-      const nameEl = document.getElementById('gb-name');
-      const emailEl = document.getElementById('gb-email');
-      const msgEl = document.getElementById('gb-message');
-      const statusEl = document.getElementById('gb-status');
-      const sendBtn = document.getElementById('gb-send');
-
+    function readLetter() {
       const message = msgEl.value.trim();
-      if (sendBtn.disabled) return;
       if (!message) {
         msgEl.focus({preventScroll:true});
-        statusEl.textContent = 'Please write something first.';
-        statusEl.className = 'gb-status error';
+        letterStatus('Please write something first.', 'error');
         return;
       }
+      return { name: nameEl.value.trim() || undefined, email: emailEl.value.trim() || undefined, message };
+    }
 
-      if (sendBtn.dataset.delivery === 'email') {
-        const signoff = [nameEl.value.trim(), emailEl.value.trim()].filter(Boolean).join('\n');
-        const body = [message, signoff].filter(Boolean).join('\n\n').replace(/\r?\n/g, '\r\n');
-        const link = document.createElement('a');
-        link.href = 'mailto:' + contactAddress + '?subject=From%20ningye.ca&body=' +
-          encodeURIComponent(body.toWellFormed ? body.toWellFormed() : body);
-        link.rel = 'noreferrer';
-        statusEl.className = 'gb-status';
-        statusEl.textContent = 'To ' + contactAddress;
-        link.click();
-        return;
-      }
+    function sameDraft(payload, original) {
+      return revision === original && msgEl.value.trim() === payload.message &&
+        nameEl.value.trim() === (payload.name ?? '') && emailEl.value.trim() === (payload.email ?? '');
+    }
 
+    function openEmailDraft() {
+      if (posting || draftBtn.hidden) return;
+      cancelPendingLetter();
+      const letter = readLetter();
+      if (!letter) return;
+      const signoff = [letter.name, letter.email].filter(Boolean).join('\n');
+      const body = [letter.message, signoff].filter(Boolean).join('\n\n').replace(/\r?\n/g, '\r\n');
+      const link = document.createElement('a');
+      link.href = 'mailto:' + contactAddress + '?subject=From%20ningye.ca&body=' +
+        encodeURIComponent(body.toWellFormed ? body.toWellFormed() : body);
+      link.rel = 'noreferrer';
+      letterStatus('To ' + contactAddress);
+      link.click();
+    }
+
+    async function sendGuestbook() {
+      if (LOCAL_MODE || sendBtn.disabled || !document.querySelector('#guestbook-modal.open')) return;
+      const payload = readLetter();
+      if (!payload) return;
+      const original = revision;
       sendBtn.disabled = true;
-      statusEl.textContent = 'Sending...';
-      statusEl.className = 'gb-status';
+      if (deliveryCheck || Date.now() >= readyUntil) {
+        pendingLetter = payload;
+        letterStatus('Connecting to Ning…');
+        draftBtn.hidden = false;
+        const ready = await checkDelivery();
+        // Editing, closing or choosing email cancels a send still waiting
+        // for the service, even if the form has since been reopened.
+        if (pendingLetter !== payload) return;
+        pendingLetter = null;
+        if (!ready || !sameDraft(payload, original)) {
+          sendBtn.disabled = false;
+          letterStatus(ready ? 'Draft changed. Press Send when ready.' : 'Not sent. Try again or open email.', 'error');
+          return;
+        }
+      }
+
+      // Once the POST starts, an interrupted connection cannot tell us
+      // whether the server saved it. Wait for confirmation and never replay.
+      posting = true;
+      draftBtn.hidden = true;
+      letterStatus('Sending…');
       const request = new AbortController();
       const timeout = setTimeout(() => request.abort(), 75000);
-
       try {
-        const payload = {
-          name: nameEl.value.trim() || undefined,
-          email: emailEl.value.trim() || undefined,
-          message: message,
-        };
-
         const res = await fetch(GB_API, {
           method: 'POST', signal: request.signal, redirect: 'error',
+          credentials: 'omit', referrerPolicy: 'no-referrer',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-
-        if (res.ok) {
-          if (msgEl.value.trim() !== payload.message || nameEl.value.trim() !== (payload.name ?? '') ||
-              emailEl.value.trim() !== (payload.email ?? '')) {
-            statusEl.textContent = 'Sent. Your edits are still a draft.';
-            statusEl.className = 'gb-status success';
-            sendBtn.disabled = false;
-            return;
+        const data = await res.json().catch(() => null);
+        if (res.status === 201 && data?.ok === true) {
+          if (!sameDraft(payload, original)) {
+            letterStatus('Sent. Your edits are still a draft.', 'success');
+          } else {
+            msgEl.value = nameEl.value = emailEl.value = '';
+            updateCounter();
+            letterStatus('Sent — thank you!', 'success');
           }
-          statusEl.textContent = 'Sent \u2014 thank you!';
-          statusEl.className = 'gb-status success';
-          msgEl.value = '';
-          nameEl.value = '';
-          emailEl.value = '';
-          document.getElementById('gb-char-count').textContent = '0 / 500';
-          document.getElementById('gb-char-count').className = 'gb-char-count';
-          setTimeout(() => { sendBtn.disabled = false; }, 3000);
+        } else if (res.status >= 400 && res.status < 500) {
+          if (res.status === 429) draftBtn.hidden = false;
+          letterStatus(typeof data?.error === 'string' && data.error || 'Not sent. Please try again.', 'error');
         } else {
-          if (res.status >= 500) {
-            acceptsLetters = false;
-            setLetterDelivery(false);
-          }
-          let errMsg = 'Something went wrong. Try again.';
-          try {
-            const data = await res.json();
-            if (data.error) errMsg = data.error;
-          } catch (_) { }
-          statusEl.textContent = errMsg;
-          statusEl.className = 'gb-status error';
-          sendBtn.disabled = false;
+          throw new Error('Unconfirmed delivery');
         }
       } catch {
-        acceptsLetters = false;
-        setLetterDelivery(false);
-        statusEl.textContent = request.signal.aborted
-          ? 'Delivery unconfirmed. Your draft is here.'
-          : 'Could not reach Ning. Your draft is here.';
-        statusEl.className = 'gb-status error';
-        sendBtn.disabled = false;
+        readyUntil = 0;
+        draftBtn.hidden = false;
+        letterStatus('Delivery unconfirmed. Your draft is here.', 'error');
       } finally {
         clearTimeout(timeout);
+        posting = false;
+        sendBtn.disabled = false;
       }
     }
 
@@ -1709,6 +1802,7 @@
       const fill = document.getElementById('progress-fill');
       const status = document.getElementById('loader-status');
       const retry = document.getElementById('loader-retry');
+      const projects = document.getElementById('loader-projects');
       let state = 'starting';
       let lastActivity = Date.now();
       let lastBytes = 0;
@@ -1794,7 +1888,8 @@
         cleanup();
         const callback = onComplete;
         onComplete = null;
-        if (callback) callback();
+        try { callback?.(); }
+        catch (error) { window.sceneLoader.fail(error); }
       }
 
       function activity(nextState) {
@@ -1824,6 +1919,7 @@
       }, 1000);
 
       retry.addEventListener('click', () => location.reload());
+      loader.classList.remove('static');
       show(null, 'Loading…');
 
       window.sceneLoader = {
@@ -1870,20 +1966,20 @@
           finishTimer = setTimeout(finishFallback, 4000);
         },
         fail(error) {
-          if (terminal()) return;
+          if (state === 'failed') return;
           console.error('Scene loading failed:', error);
+          const wasOpen = loader.classList.contains('hidden');
           state = 'failed';
+          onComplete = null;
           cleanup();
           track.classList.remove('indeterminate');
           track.removeAttribute('aria-valuenow');
           track.hidden = true;
           loader.classList.remove('slow');
+          loader.classList.remove('hidden');
           loader.classList.add('failed');
-          percent.setAttribute('role', 'alert');
-          percent.textContent = 'Load failed';
-          status.textContent = '';
-          status.hidden = true;
           retry.hidden = false;
+          if (wasOpen && !document.activeElement?.matches('input,textarea')) projects.focus();
         }
       };
 
@@ -1980,8 +2076,6 @@
     import { preloadGallery, createProjectGallery } from './project-enchanted-library.js';
 
     try {
-    const LOCAL_MODE = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-
     // Optional diagnostics must never prevent the scene from loading. In normal
     // mode no hardware probe or benchmark runs unless adaptive rendering is enabled.
     const ENABLE_ADAPTIVE_QUALITY = false;
@@ -2348,7 +2442,6 @@
 
     // A disconnected backend must not block the scene or receive letters or telemetry.
     if (!LOCAL_MODE) checkDelivery().then(ready => {
-      acceptsLetters = ready;
       if (!ready || navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
       fetch('https://ningye-api.onrender.com/api/visitor-log', {
         method: 'POST',
@@ -2646,6 +2739,11 @@
     const clock = new THREE.Clock();
 
     function animate() {
+      try { drawFrame(); }
+      catch (error) { window.sceneLoader.fail(error); }
+    }
+
+    function drawFrame() {
       const delta = clock.getDelta();
       if (mixer) mixer.update(delta);
 
@@ -2735,13 +2833,16 @@
       projectGallery?.resize();
     });
 
-    // catch context loss so it doesnt just die silently
+    // Give Three a chance to restore a transient GPU reset before offering an exit.
+    let contextTimeout;
     renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      console.warn('WebGL context lost');
+      contextTimeout = setTimeout(() => {
+        window.sceneLoader.fail(new Error('WebGL context lost'));
+      }, 5000);
     });
     renderer.domElement.addEventListener('webglcontextrestored', () => {
-      console.log('WebGL context restored');
+      clearTimeout(contextTimeout);
     });
     } catch (error) {
       window.sceneLoader.fail(error);

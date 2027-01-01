@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=__dirname;
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json','.glb':'model/gltf-binary','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.svg':'image/svg+xml','.wasm':'application/wasm','.pdf':'application/pdf'};
-const server=http.createServer((req,res)=>{
+const server=http.createServer(async (req,res)=>{
   if(req.method==='POST'&&req.url==='/__studio/preview'&&process.argv.includes('--studio')){
     const expected=`http://127.0.0.1:${server.address().port}`;
     if(req.headers.origin!==expected||req.headers.host!==`127.0.0.1:${server.address().port}`){res.writeHead(403).end();return;}
@@ -23,9 +23,11 @@ const server=http.createServer((req,res)=>{
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405).end();return;}
   try{
     const route=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
-    if(route==='/projects'||route==='/projects/'){
-      const url=new URL(req.url,'http://localhost');url.pathname='/';url.searchParams.set('projects','bookshelf');
-      res.writeHead(302,{Location:url.pathname+url.search}).end();return;
+    if(route==='/projects'||route==='/projects/'||route==='/projects/index.html'){
+      const {projectsPage}=await import('../scripts/projects-page.mjs');
+      const page=Buffer.from(projectsPage());
+      res.writeHead(200,{'Content-Type':types['.html'],'Cache-Control':'no-cache','Content-Length':page.length});
+      res.end(req.method==='HEAD'?undefined:page);return;
     }
     const file=path.resolve(root,route==='/'?'index.html':'.'+route);
     const relative=path.relative(root,file);
@@ -48,7 +50,7 @@ server.on('error',error=>{
   process.exitCode=1;
 });
 server.on('listening',()=>{
-  const url=`http://127.0.0.1:${port}/projects`;
+  const url=`http://127.0.0.1:${port}/?projects=bookshelf`;
   console.log(`Project library: ${url}`);
   if(process.argv.includes('--open')&&process.platform==='win32'){
     require('node:child_process').spawn('powershell.exe',['-NoProfile','-Command',`Start-Process '${url}'`],{windowsHide:true,stdio:'ignore'}).on('error',()=>console.log(`Open ${url} in your browser.`));

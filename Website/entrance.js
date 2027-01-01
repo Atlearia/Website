@@ -20,13 +20,13 @@
   function onKey(event) {
     if (event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
     if (['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape', 'CapsLock', 'NumLock', 'ScrollLock', 'ContextMenu', 'Unidentified'].includes(event.key) || /^F\d+$/.test(event.key)) return;
-    if (event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+    if (event.target.closest('#loader,input,textarea,select,[contenteditable="true"]')) return;
     event.preventDefault();
     enter();
   }
 
   function onClick(event) {
-    if (event.button !== 0 || event.target.closest('a,input,textarea,select,[contenteditable="true"]')) return;
+    if (event.button !== 0 || event.target.closest('#loader,a,input,textarea,select,[contenteditable="true"]')) return;
     enter();
   }
 

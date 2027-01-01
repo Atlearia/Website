@@ -52,7 +52,7 @@ jobs:
 
   # ─────────────────────────────────────────────────────────────
   # Migration smoke test against an ephemeral Postgres.
-  # Mirrors what Render runs on every deploy (`npm run migrate`)
+  # Exercises the same schema the Render service applies on boot
   # so a broken schema.sql is caught here, not in production.
   # ─────────────────────────────────────────────────────────────
   migration-smoke:
@@ -101,6 +101,12 @@ jobs:
       - name: Confirm API tables are protected by row security
         working-directory: server
         run: node --test tests/check-schema.mjs
+
+      - name: Verify the built contact API writes to PostgreSQL
+        working-directory: server
+        run: |
+          npm run build
+          node --test tests/check-contact.mjs
 
   # ─────────────────────────────────────────────────────────────
   # Build the deployable site artifact. Only on main, only after

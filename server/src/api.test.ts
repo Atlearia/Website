@@ -13,7 +13,10 @@ let origin: string;
 beforeAll(async () => {
   vi.stubEnv('IP_HASH_KEY', randomUUID());
   vi.stubEnv('ADMIN_KEY', key);
-  const {default: app} = await import('./index.js');
+  vi.stubEnv('DATABASE_URL', 'postgresql://localhost/mock');
+  const {default: app, initializeDatabase} = await import('./index.js');
+  query.mockResolvedValueOnce({}).mockResolvedValueOnce({rows:[{ready:true}]});
+  await initializeDatabase();
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;

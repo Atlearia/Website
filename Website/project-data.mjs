@@ -10,7 +10,7 @@ export const categories = [
 const selection = [
   {
     id:'guardian-angel', title:'GuardianAngel', coverTitle:['Guardian','Angel'],
-    subtitle:'An eye in the sky.', event:'McGill AeroHacks · AeroPitch', year:'2026',
+    subtitle:'An eye in the sky.', event:'McGill AeroHacks · AeroPitch', eventType:'hackathon', year:'2026',
     award:'Best Use of ElevenLabs', honor:{kind:'winner',label:'Best Use of ElevenLabs'},
     demo:{width:1280,height:720,seconds:7,description:'A drone follows a snowy walkway beside the voice guidance screen.'},
     categories:['ml','ai','mobile'],
@@ -26,7 +26,7 @@ const selection = [
   },
   {
     id:'crest', title:'Crest', coverTitle:['Crest'], subtitle:'Make spending make sense.',
-    event:'MPC Hacks', year:'2026', award:'3rd · Brim Financial Challenge', categories:['ai','design'],
+    event:'MPC Hacks', eventType:'hackathon', year:'2026', award:'3rd · Brim Financial Challenge', categories:['ai','design'],
     honor:{kind:'podium',label:'3rd · Brim Financial Challenge'},
     demo:{width:1280,height:780,seconds:7,description:'A spending dashboard opens into a 3D view of transactions and a list of policy flags.',context:'Demo transactions'},
     color:'#263f5b', gold:'#e5c889', motif:'crest',
@@ -40,7 +40,7 @@ const selection = [
   },
   {
     id:'gta-vi', title:'GTA VI', coverTitle:['GTA VI'], subtitle:'A clearer view of the road.',
-    event:'ApplETS Mobile Challenge', year:'2026', award:'2nd overall', categories:['ml','mobile'],
+    event:'ApplETS Mobile Challenge', eventType:'hackathon', year:'2026', award:'2nd overall', categories:['ml','mobile'],
     aliases:['Ground Threat Assessment','Visual Identifier','Tread'],
     honor:{kind:'podium',label:'2nd overall'},
     demo:{width:1280,height:800,seconds:9,description:'A Montréal map leads to a traffic camera, highlighted vehicles and a collision history.',context:'Recorded camera data'},
@@ -55,7 +55,7 @@ const selection = [
   },
   {
     id:'bartr', title:'Bartr', coverTitle:['Bartr'], subtitle:'Give things a second story.',
-    event:'ApplETS Mobile Challenge', year:'2025', award:'1st overall · Best UI/UX', categories:['mobile','design'],
+    event:'ApplETS Mobile Challenge', eventType:'hackathon', year:'2025', award:'1st overall · Best UI/UX', categories:['mobile','design'],
     honor:{kind:'winner',label:'1st overall · Best UI/UX'},
     demo:{width:720,height:1426,seconds:6,description:'A swipe moves from a vintage camera to a bicycle, then to fresh strawberries.',context:'Sample listings'},
     color:'#71503e', gold:'#edcda0', motif:'exchange',
@@ -70,7 +70,7 @@ const selection = [
   },
   {
     id:'livejam', title:'LiveJam', coverTitle:['LiveJam'], subtitle:'Find the music around you.',
-    event:'McGill CodeJam 14', year:'2024', award:'Live music discovery', categories:['ai','mobile','design'],
+    event:'McGill CodeJam 14', eventType:'hackathon', year:'2024', award:'Live music discovery', categories:['ai','mobile','design'],
     demo:{width:720,height:1426,seconds:7,description:'An event listing opens to a concert page and a ticket selector.',context:'Sample events'},
     color:'#59344d', gold:'#e5c4a3', motif:'music',
     diagram:['music','pin','ticket'],
@@ -84,7 +84,7 @@ const selection = [
   },
   {
     id:'atelier', title:'JuRédige', coverTitle:['JuRédige'], aliases:['Atelier des actes','Juredige'], subtitle:'Draft with the evidence in view.',
-    event:'CAIJ · Défi 2', year:'2026', award:'Notarial drafting prototype', categories:['ml','ai'],
+    event:'CAIJ · Défi 2', eventType:'hackathon', year:'2026', award:'Notarial drafting prototype', categories:['ml','ai'],
     demo:{width:1280,height:780,seconds:6,description:'A French property deed opens beside a review of its missing information.',context:'Fictional case'},
     color:'#493d61', gold:'#ddc69c', motif:'quill',
     diagram:['paper','search','pen'],
@@ -97,7 +97,7 @@ const selection = [
   },
   {
     id:'walkway', title:'Walkway', coverTitle:['Walkway'], subtitle:'A campus with a way through.',
-    event:'McGill CodeJam 16', year:'2026', award:'Best Pitch', categories:['mobile','design'],
+    event:'McGill CodeJam 16', eventType:'hackathon', year:'2026', award:'Best Pitch', categories:['mobile','design'],
     honor:{kind:'winner',label:'Best Pitch'}, aliases:['McGill campus accessibility','CodeJam16'],
     demo:{width:1280,height:780,seconds:9,description:'A campus route continues indoors on a 3D floor plan, then back outside.'},
     color:'#3e5b47', gold:'#e7d39a', motif:'compass',
@@ -113,7 +113,7 @@ const selection = [
   {
     id:'hope-harvest', title:'Hope Harvest', coverTitle:['Hope','Harvest'], aliases:['HopeHarvest','WTM Montréal'],
     subtitle:'What’s on the shelf?',
-    event:'Women Techmakers Buildathon', year:'2026', award:'3rd overall', categories:['ml','ai'],
+    event:'Women Techmakers Buildathon', eventType:'buildathon', year:'2026', award:'3rd overall', categories:['ml','ai'],
     honor:{kind:'podium',label:'3rd overall'},
     demo:{width:1280,height:720,seconds:7,description:'Selecting a grocery price highlights the matching product and tag in a shelf photo.',context:'Annotated sample'},
     color:'#674030', gold:'#f1cd8c', motif:'harvest',
@@ -181,7 +181,7 @@ const selection = [
   },
   {
     id:'equialgo', title:'ÉquiAlgo', coverTitle:['ÉquiAlgo'], subtitle:'Make allocation assumptions visible.',
-    event:'CodeML · IVADO Challenge', year:'2026', award:'Top 4 finalist', categories:['ml','ai'],
+    event:'CodeML · IVADO Challenge', eventType:'hackathon', year:'2026', award:'Top 4 finalist', categories:['ml','ai'],
     honor:{kind:'finalist',label:'Top 4 finalist'}, aliases:['IVADO fairness challenge','Ivago'],
     demo:{width:1280,height:720,seconds:6,description:'Three policies are compared across 10,000 simulated applications. The regional approval gap falls from 21.1 to 8.7 percentage points.',context:'Simulation results'},
     color:'#57513a', gold:'#e7d59e', motif:'balance',
@@ -195,7 +195,7 @@ const selection = [
   },
   {
     id:'neon-cat', title:'The Neon Cat', coverTitle:['The Neon','Cat'], subtitle:'Change the physics. Find the way.',
-    event:'McGill Physics Hackathon', year:'', award:'Physics maze puzzle', categories:['mobile','design'],
+    event:'McGill Physics Hackathon', eventType:'hackathon', year:'', award:'Physics maze puzzle', categories:['mobile','design'],
     demo:{width:1280,height:720,seconds:9,description:'A cat moves through glowing walls and obstacles as the physics settings change.'},
     color:'#4d3e6b', gold:'#dfc79e', motif:'cat',
     diagram:['cat','flame','maze'],
@@ -249,7 +249,7 @@ const selection = [
     id:'alloprof-activity-studio', title:'Alloprof Activity Studio', coverTitle:['Alloprof','Activity Studio'],
     aliases:['Pizza Party Studio','Pizza lunch rush','Ally','Classroom Lens'],
     subtitle:'Learn the reasoning, one slice at a time.',
-    event:'McKinsey AI Hackathon', year:'', award:'AI-assisted math learning', categories:['ai','mobile','design'],
+    event:'McKinsey AI Hackathon', eventType:'hackathon', year:'', award:'AI-assisted math learning', categories:['ai','mobile','design'],
     demo:{width:1280,height:780,seconds:10,description:'An unexpected guest count prompts a new pizza order before the slices are divided.'},
     color:'#67516e', gold:'#ebd3a1', motif:'numbers',
     diagram:['pizza','math','chat'],

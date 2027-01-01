@@ -5,6 +5,8 @@ The published site uses exported Blender assets. Edit the project catalogue in `
 
 ## Project library
 
+The loader links to `/projects/` if the room fails or stalls. This page is generated from the same catalogue as the bookshelf. All projects are readable with scripting disabled. Use `/projects/?filter=hackathon` to share a filtered view. Run `verifyProjectFallback` in `tests/project-fallback.mjs` with a fresh Playwright page per case against a built site.
+
 Books with an `honor` appear first and in `/?projects=bookshelf&category=awarded`. Use the exact distinction as the label, including finalist or podium placements. The same field drives the gold laurels, search and reader.
 
 For a local demo, add a silent H.264 MP4 with fast start and a WebP poster to `Website/project-assets/demos/`. Give both files the book’s ID as the filename stem. The book’s `demo` field holds the video width, height, rounded seconds and a brief accessible description. Use `context` for a short label when a clip shows a sample, a simulation or a preview. Omit `demo` for a text-only book. The build includes only referenced media. Keep source recordings, sample datasets and working files outside the public directory.
@@ -47,6 +49,8 @@ GitHub Actions checks the API, applies the schema twice to a disposable PostgreS
 
 Configure `server/.env` from the example for a local database, or supply environment variables through the hosting platform. Set a random `IP_HASH_KEY`, a separate strong `ADMIN_KEY`, and the exact trusted origins in `CORS_ORIGINS`. Only enable proxy headers behind a trusted ingress that replaces them. Keep database and admin credentials out of the web directory.
 
-The website offers direct submission when a health check confirms the API can reach PostgreSQL and supports the guestbook. Otherwise the author can open a draft in their own email app using the address on the public résumé. No message is sent automatically. Keep the two addresses in sync when replacing the résumé.
+On Render use the `server` root, `npm ci --ignore-scripts && npm run build` and `npm start`. The process binds immediately and retries failed migrations with backoff. Use `/live` for liveness. The browser checks `/health` for database and guestbook readiness. A 503 means direct delivery is unavailable. Check the configured database project and its session pooler in the hosting dashboard if migrations keep failing.
+
+Send saves a letter in the private PostgreSQL guestbook. A 201 response confirms the insert. Only the readiness check retries automatically. If the connection drops, the editor keeps the draft and the author can choose to open their own email app using the address on the public résumé. Keep the two addresses in sync when replacing the résumé.
 
 The server connects as the table owner. The schema enables row-level security so database browser roles have no policies permitting direct access to letters or visitor records. Page counts use a keyed address hash, timestamp and coarse device class. Browser tracking preferences suppress the counter. Rendering diagnostics stay in the browser. The legacy session API returns an opaque `sessionId` for updates and completion. Older numeric IDs cannot resume a session.

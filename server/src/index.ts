@@ -8,6 +8,8 @@ import adminRouter from './adminRoutes.js';
 import guestbookRouter from './guestbookRoutes.js';
 import visitorLogRouter from './visitorRoutes.js';
 import pool from './db.js';
+import { applySchema, checkGuestbook } from './schema.js';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ensureIpHashKey, getHashedClientIp } from './ipHash.js';
 import { runRetentionCleanup, scheduleRetentionCleanup } from './retention.js';
 
@@ -112,7 +114,29 @@ const visitorBeaconLimiter = rateLimit({
   message: { error: 'Too many requests.' },
 });
 
+let migrated = false;
+
+export async function initializeDatabase() {
+  let delay = 2_000;
+  while (!migrated) {
+    try {
+      await applySchema();
+      migrated = true;
+      console.log('Migration complete');
+    } catch {
+      // Never log a driver error, which may contain the connection details.
+      console.error(`Database migration failed. Retrying in ${delay / 1000}s.`);
+      await sleep(delay);
+      delay = Math.min(delay * 2, 60_000);
+    }
+  }
+}
+
 app.use('/api', generalLimiter);
+app.use('/api', (_req, res, next) => {
+  if (migrated) return next();
+  res.status(503).json({ error: 'Service unavailable' });
+});
 app.use('/api', express.json({ limit: '16kb', inflate: false }));
 app.use('/api/register-anon', registerLimiter);
 app.use('/api/attempt', attemptLimiter);
@@ -123,10 +147,18 @@ app.use('/api/admin', adminRouter);
 app.use('/api/guestbook', guestbookLimiter, guestbookRouter);
 app.use('/api/visitor-log', visitorBeaconLimiter, visitorLogRouter);
 
-// health check
+// Render probes the process. The site separately checks guestbook readiness.
+app.get('/live', (_req, res) => {
+  res.json({ status: 'alive' });
+});
+
 app.get('/health', async (_req, res) => {
+  if (!migrated) {
+    res.status(503).json({ status: 'error' });
+    return;
+  }
   try {
-    await pool.query('SELECT 1');
+    await checkGuestbook();
     res.json({ status: 'ok', guestbook: true });
   } catch {
     res.status(503).json({ status: 'error' });
@@ -140,8 +172,9 @@ const handleError: ErrorRequestHandler = (err, _req, res, next) => {
 };
 app.use(handleError);
 
-if (process.env.NODE_ENV !== 'test') app.listen(PORT, () => {
+if (process.env.NODE_ENV !== 'test') app.listen(PORT, async () => {
   console.log(`Server listening on port ${PORT}`);
+  await initializeDatabase();
 
   // clean old data on boot, then daily
   runRetentionCleanup().catch(() =>

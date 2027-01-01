@@ -20,6 +20,7 @@ function setup() {
         nodes.set(id, {
           textContent: '', style: {}, hidden: true, attributes: {},
           duration: 0, currentTime: 0, paused: true, complete: true, naturalWidth: 1920,
+          focus() { document.activeElement = this; },
           pause() { this.paused = true; },
           play() { this.paused = false; return Promise.resolve(); },
           addEventListener() {},
@@ -49,7 +50,7 @@ function setup() {
     requestAnimationFrame: callback => { animation = callback; return 1; }, cancelAnimationFrame() {}
   });
   return {
-    loader: window.sceneLoader, get: id => document.getElementById(id), listeners,
+    loader: window.sceneLoader, get: id => document.getElementById(id), listeners, document,
     tick() { now += 21000; watchdog(); },
     finish() {
       for (let i = 0; timeout && i < 10; i++) {
@@ -126,10 +127,12 @@ test('stalls expose retry and fresh download activity recovers', () => {
   const { loader, get, tick, advance } = setup();
   loader.downloadStarted();
   tick();
+  assert.ok(get('loader').classList.contains('slow'));
   assert.equal(get('loader-retry').hidden, false);
   assert.match(get('loader-status').textContent, /longer than usual/);
   loader.progress(50, 100);
   advance(500);
+  assert.ok(!get('loader').classList.contains('slow'));
   assert.equal(get('loader-retry').hidden, true);
   assert.equal(get('loader-percent').textContent, '45%');
 });
@@ -160,7 +163,7 @@ test('failure remains visible despite late progress, animation or completion', (
   loader.progress(50, 100);
   loader.complete(() => assert.fail('must not enter a failed scene'));
   animate();
-  assert.equal(get('loader-percent').textContent, 'Load failed');
+  assert.ok(get('loader').classList.contains('failed'));
   assert.equal(get('loader-retry').hidden, false);
   assert.equal(get('loader').classList.contains('hidden'), false);
 });
@@ -182,11 +185,25 @@ test('scene script failures surface an actionable error, decorative media failur
   const { get, listeners } = setup();
   const onError = listeners.get('error');
   onError({ target: { tagName: 'VIDEO' } });
-  assert.notEqual(get('loader-percent').textContent, 'Load failed');
+  assert.ok(!get('loader').classList.contains('failed'));
   onError({ target: { tagName: 'SCRIPT', id: 'scene-module' } });
-  assert.equal(get('loader-percent').textContent, 'Load failed');
+  assert.ok(get('loader').classList.contains('failed'));
 });
 
+test('a project link is part of the fallback even if the controller cannot run', () => {
+  const fallback = html.slice(html.indexOf('<div id="loader"'), html.indexOf('<!-- Debug'));
+  assert.match(fallback, /id="loader" class="static"/);
+  assert.match(fallback, /<a id="loader-projects" href="\/projects\/"/);
+});
+
+test('renderer failure after entry restores the fallback with keyboard focus', () => {
+  const {loader, get, finish, document} = setup();
+  loader.complete(() => { throw Error('GPU unavailable'); });
+  finish();
+  assert.ok(get('loader').classList.contains('failed'));
+  assert.ok(!get('loader').classList.contains('hidden'));
+  assert.equal(document.activeElement, get('loader-projects'));
+});
 
 test('a sparse 20-to-100 burst paints intermediate values with bar and number synchronized', () => {
   const { loader, get, advance, animate } = setup();
