@@ -51,6 +51,8 @@ Configure `server/.env` from the example for a local database, or supply environ
 
 On Render use the `server` root, `npm ci --ignore-scripts && npm run build` and `npm start`. The process binds immediately and retries failed migrations with backoff. Use `/live` for liveness. The browser checks `/health` for database and guestbook readiness. A 503 means direct delivery is unavailable. Check the configured database project and its session pooler in the hosting dashboard if migrations keep failing.
 
+The shared Supabase pooler uses `verify-full` with the public CA in `server/certs/prod-ca-2021.crt`. It expires on 26 April 2031. Obtain replacements from [Supabase’s database SSL settings](https://supabase.com/docs/guides/platform/ssl-enforcement) and verify the pooler hostname before deployment. An explicit `sslrootcert` in the connection URI overrides this default.
+
 Send saves a letter in the private PostgreSQL guestbook. A 201 response confirms the insert. Only the readiness check retries automatically. If the connection drops, the editor keeps the draft and the author can choose to open their own email app using the address on the public résumé. Keep the two addresses in sync when replacing the résumé.
 
 The server connects as the table owner. The schema enables row-level security so database browser roles have no policies permitting direct access to letters or visitor records. Page counts use a keyed address hash, timestamp and coarse device class. Browser tracking preferences suppress the counter. Rendering diagnostics stay in the browser. The legacy session API returns an opaque `sessionId` for updates and completion. Older numeric IDs cannot resume a session.
