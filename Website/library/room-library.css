@@ -90,7 +90,20 @@
   .archive-ui[data-view=bookshelf] button.engraved-control[data-leave]{transform:translateX(-104%)}
   .archive-ui[data-view=bookshelf] button.engraved-control:is(:focus-visible,:hover){color:#fff3cb;border-color:#ffe8b5}
 }
+@media(pointer:coarse){
+  /* Keep the field stationary above the keyboard as the result list shrinks. */
+  .archive-ui .archive-index{top:4%;bottom:auto}
+  .archive-index input{font-size:16px}
+}
 @media(max-height:500px){
-  .archive-index header{position:static}
-  .archive-index-row button{scroll-margin-top:8px}
+  .archive-index header{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:6px 0}
+  .archive-index .archive-search-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .archive-index [data-result-count]{margin:0}
+  .archive-index #archive-search{min-width:0;grid-area:1/1}
+  .archive-index footer{padding:6px 0}
+  .archive-index-row button{scroll-margin:64px 0}
+}
+@media(max-height:240px){
+  .archive-index header,.archive-index footer{position:static}
+  .archive-index-row button{scroll-margin:8px 0}
 }

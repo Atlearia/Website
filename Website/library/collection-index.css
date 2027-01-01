@@ -24,3 +24,11 @@
 @media(prefers-reduced-motion:reduce){.collection-index[open]{animation:none}.collection-pull,.pull-cue,.section-end svg{transition:none}}
 @media(max-height:560px){.index-header{padding:0 18px}.index-intro{padding:0 20px 10px}.index-eyebrow{display:none}.index-intro h2{font-size:24px;margin-bottom:5px}.index-subtitle{font-size:12px}.index-body{padding:0 20px 10px}.index-section{min-height:60px;padding:10px 0}.section-copy>span{display:none}.section-copy strong{font-size:16px}.section-end{flex-direction:row;align-items:center;gap:6px}.index-footer{padding:4px 18px}.index-all{margin-top:5px;padding:10px;min-height:44px}.index-project{min-height:60px;padding:9px 3px}}
 .index-footer .index-close{font:16px Georgia,serif;width:auto;padding-inline:12px;border-radius:4px}
+@media(max-height:560px){
+  .index-section{grid-template-columns:26px minmax(0,1fr) max-content}
+  .section-end svg{flex:none}
+}
+@media(max-height:380px){
+  .index-section{min-height:44px;padding:6px 0}
+  .index-section:focus-visible{outline-offset:-2px}
+}

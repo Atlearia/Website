@@ -478,15 +478,35 @@ export function installDeskBook(gltf, camera, renderer, navigate, {surface, imag
   // Sample the measured Blender leaf, keeping the HTML hit area registered
   // with the printed artwork under resize and perspective changes.
   function projectPoint(side,x,y){
-    const i=Math.round((side==='right'?x/800:1-x/800)*(columns-1));
-    const j=Math.round((1-y/1200)*(rows-1));
-    const v=new THREE.Vector3().fromArray(rest[side],3*(j*columns+i)).applyMatrix4(binding.matrixWorld).project(camera);
+    // Interpolate within the same triangles as makeLeaf. Snapping to the
+    // nearest vertex made adjacent links overlap on small screens.
+    const u=(side==='right'?x/800:1-x/800)*(columns-1);
+    const row=(1-y/1200)*(rows-1);
+    const i=Math.min(Math.floor(u),columns-2), j=Math.min(Math.floor(row),rows-2);
+    const dx=u-i, dy=row-j, start=j*columns+i;
+    const point=offset=>new THREE.Vector3().fromArray(rest[side],3*(start+offset));
+    const v=point(0).multiplyScalar(1-Math.max(dx,dy))
+      .addScaledVector(point(dx>dy?1:columns),Math.abs(dx-dy))
+      .addScaledVector(point(columns+1),Math.min(dx,dy))
+      .applyMatrix4(binding.matrixWorld).project(camera);
     return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2];
   }
   function positionActions(){
-    for(const {side,x,y,w,h,el} of targets){
-      const [l,t]=projectPoint(side,x,y),[r,b]=projectPoint(side,x+w,y+h);
-      Object.assign(el.style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(b-t)+'px'});
+    for(const {side,page,x,y,w,h,el} of targets){
+      const [l]=projectPoint(side,x,y+h/2),[r]=projectPoint(side,x+w,y+h/2);
+      let [,t]=projectPoint(side,x+w/2,y),[,b]=projectPoint(side,x+w/2,y+h);
+      // Share a boundary between neighboring links. Only expand into blank
+      // paper so a larger touch target cannot steal the next row's taps.
+      if (touchLayout.matches && b-t<44) {
+        const samePage=a=>a.side===side && a.page===page;
+        const above=targets.some(a=>samePage(a) && a.y+a.h===y);
+        const below=targets.some(a=>samePage(a) && a.y===y+h);
+        const extra=44-(b-t);
+        if (!above) t-=below?extra:extra/2;
+        if (!below) b+=above?extra:extra/2;
+      }
+      const top=Math.round(t);
+      Object.assign(el.style,{left:l+'px',top:top+'px',width:(r-l)+'px',height:(Math.round(b)-top)+'px'});
     }
   }
   setInk('left',faces[page].left);setInk('right',faces[page].right);

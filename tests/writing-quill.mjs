@@ -1,5 +1,72 @@
 import assert from 'node:assert/strict';
 
+// Use a fresh mobile Chrome page with touch and motion enabled. Playwright
+// has no native software keyboard, so simulate its visual viewport resize
+// and pan separately from rotations that change the layout viewport.
+export async function verifyMobileLetter(page,url,snapshot=async()=>{}){
+  let posts=0;
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.addInitScript(()=>Object.defineProperty(navigator,'globalPrivacyControl',{value:true}));
+  await page.route('https://ningye-api.onrender.com/**',r=>{
+    if(r.request().method()==='POST')posts++;
+    return r.abort('blockedbyclient');
+  });
+  const base=new URL(url);
+  base.searchParams.set('contact','1');
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(base.href,{waitUntil:'domcontentloaded'});
+  const write=page.getByRole('button',{name:'Write to me'});
+  const message=page.locator('#gb-message');
+  await write.tap();
+  await page.waitForFunction(()=>window.projectArchive.state.writing?.flight===1);
+  const draft='Here is a long paragraph that wraps differently when the phone rotates. '.repeat(5)+'\nLast.';
+  await message.fill(draft);
+  await page.keyboard.press('Control+End');
+  for(const [width,height,keyboard,offset=0] of [
+    [390,844,355],[390,844,355,130],[320,568,265],[375,667,306],
+    [568,320,190],[844,390,238],[667,165,0],[320,308,0],[390,844,0],
+  ]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(([height,offsetTop])=>{
+      Object.defineProperties(visualViewport,{
+        height:{value:height,configurable:true},offsetTop:{value:offsetTop,configurable:true},
+      });
+      visualViewport.dispatchEvent(new Event('resize'));
+      visualViewport.dispatchEvent(new Event('scroll'));
+    },[height-keyboard,offset]);
+    // Let the quill finish the jump after the last line reflows.
+    await page.waitForFunction(()=>{
+      const box=document.querySelector('#gb-message').getBoundingClientRect();
+      const [x,y]=projectArchive.state.writing.tip;
+      return x>box.left&&x<box.left+75&&y>box.bottom-27&&y<box.bottom;
+    },null,{timeout:5000});
+    const state=await message.evaluate(el=>{
+      const panel=el.closest('.gb-modal-inner'),box=panel.getBoundingClientRect();
+      const top=Math.max(visualViewport.offsetTop,box.top);
+      const bottom=Math.min(visualViewport.offsetTop+visualViewport.height,box.bottom);
+      const controls=[el,...panel.querySelectorAll('button:not([hidden])')];
+      return {
+        focused:document.activeElement===el,overflow:panel.scrollWidth-panel.clientWidth,
+        clipped:controls.filter(control=>{
+          const b=control.getBoundingClientRect();
+          return b.left<0||b.right>innerWidth||b.top<top-1||b.bottom>bottom+1;
+        }).map(control=>control.id||control.className),
+      };
+    });
+    await snapshot('letter-'+[width,height,keyboard,offset].join('-'));
+    assert.deepEqual(state,{focused:true,overflow:0,clipped:[]},'Letter controls at '+[width,height,keyboard,offset]);
+    assert.equal(await message.inputValue(),draft);
+  }
+  await page.getByRole('button',{name:'Close letter'}).tap();
+  await write.waitFor();
+  await write.tap();
+  await page.locator('#guestbook-modal.open[data-ready]').waitFor();
+  assert.equal(await message.inputValue(),draft);
+  assert.equal(posts,0);
+  assert.deepEqual(errors,[]);
+}
+
 // Browser regression companion to desk-navigation.mjs. Use a fresh browser
 // page. Measure the rendered Blender tip against independent canvas metrics.
 export async function verifyQuill(page,url,snapshot=async()=>{}){

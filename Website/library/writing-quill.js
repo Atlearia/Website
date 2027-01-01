@@ -30,6 +30,7 @@ function letterCaret(modal){
   document.addEventListener('selectionchange',()=>{if(field)invalidate();});
   window.addEventListener('resize',resize);
   window.visualViewport?.addEventListener('resize',resize);
+  window.visualViewport?.addEventListener('scroll',invalidate);
   document.fonts.ready.then(resize);
   function read(){
     if(!field&&fields.includes(document.activeElement)){field=document.activeElement;resize();}

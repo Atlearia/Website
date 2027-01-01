@@ -148,6 +148,46 @@ export function createContact({stand,finish,camera,controls,root,reduced,onBack,
   const write=links.querySelector('button');
   const modal=document.getElementById('guestbook-modal');
   const pen=createWritingQuill({quill,sheet,camera,modal,reduced});
+  const form=modal.querySelector('.gb-modal-inner');
+  const footer=form.querySelector('.gb-footer');
+  let writingShift=0;
+  // Mobile keyboards often cover part of the layout viewport without a
+  // window resize. Keep the parchment and its editable overlay together.
+  function fitLetter(event){
+    if(!modal.matches('.open.on-scroll'))return;
+    const viewport=window.visualViewport;
+    const covered=viewport&&viewport.scale===1&&viewport.height<innerHeight-1;
+    const height=covered?viewport.height:innerHeight;
+    writingShift=covered?viewport.offsetTop+(height-innerHeight)/2:0;
+    modal.toggleAttribute('data-keyboard',!!covered);
+    modal.style.setProperty('--writing-height',height+'px');
+    modal.style.setProperty('--writing-shift',writingShift+'px');
+    const field=document.activeElement;
+    if(!form.contains(field))return;
+    // Scroll the form only. Panning the document would also move the canvas.
+    const bounds=form.getBoundingClientRect(),box=field.getBoundingClientRect();
+    const label=field.closest('label')?.getBoundingClientRect()||box;
+    let bottom=box.bottom;
+    if(field.tagName==='TEXTAREA'){
+      // Prioritize the message and actions when landscape leaves only
+      // a few lines of paper above the keyboard.
+      const actions=footer.querySelector('button').getBoundingClientRect();
+      const status=footer.getBoundingClientRect();
+      if(status.bottom-box.top<=bounds.height)bottom=status.bottom;
+      else if(actions.bottom-box.top<=bounds.height)bottom=actions.bottom;
+    }
+    const top=bottom-label.top<=bounds.height?label.top:box.top;
+    if(top<bounds.top)form.scrollTop+=top-bounds.top;
+    else if(bottom>bounds.bottom)form.scrollTop+=bottom-bounds.bottom;
+    // Changing the line width can wrap the final line out of view even
+    // though the native selection is still at the end of the draft.
+    if(event.type==='resize'&&field.tagName==='TEXTAREA'&&field.selectionStart===field.value.length)field.scrollTop=field.scrollHeight;
+  }
+  modal.addEventListener('focusin',fitLetter);
+  window.addEventListener('resize',fitLetter);
+  window.visualViewport?.addEventListener('resize',fitLetter);
+  window.visualViewport?.addEventListener('scroll',fitLetter);
+  new ResizeObserver(fitLetter).observe(footer);
   const nib=quill.getObjectByName('REF-Nib');
   const feather=document.createElement('button');
   feather.type='button';feather.tabIndex=-1;feather.className='contact-quill';
@@ -165,7 +205,10 @@ export function createContact({stand,finish,camera,controls,root,reduced,onBack,
     const target=axis.localToWorld(vec(inset,0,0));
     const eye=axis.localToWorld(vec(inset,.065,1.12));
     const full=Math.max(.663,.762/camera.aspect);
-    const span=T.MathUtils.lerp(full,innerHeight<600 ? .348 : .40,smooth((zoom-.145)/.855));
+    // A keyboard that resizes the layout viewport can leave a very short
+    // landscape strip. Keep the paper wide enough for the letter controls.
+    const writingSpan=innerHeight<600 ? .348*Math.min(1,innerHeight/300) : .40;
+    const span=T.MathUtils.lerp(full,writingSpan,smooth((zoom-.145)/.855));
     return {position:eye.toArray(),target:target.toArray(),
       fov:360/Math.PI*Math.atan(span/(2*eye.distanceTo(target)))};
   }
@@ -224,7 +267,9 @@ export function createContact({stand,finish,camera,controls,root,reduced,onBack,
     const view=correspondencePose(origin(),pose(),time,fromShelf);
     camera.position.fromArray(view.position);controls.target.fromArray(view.target);
     camera.up.set(0,1,0);camera.lookAt(controls.target);camera.fov=view.fov;
-    camera.clearViewOffset();camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    if(writingShift&&zoom)camera.setViewOffset(innerWidth,innerHeight,0,-writingShift*smooth(zoom),innerWidth,innerHeight);
+    else camera.clearViewOffset();
+    camera.updateMatrixWorld();
     renderer.toneMappingExposure=T.MathUtils.lerp(exposure,1.06,smooth(time/.72));
     focusPass.focus(smooth((time-.29)/.42),camera.position.distanceTo(axis.getWorldPosition(vec())));
     sample(clamp01((time-.43)/.57));

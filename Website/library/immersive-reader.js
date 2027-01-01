@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {readingLeaves} from './reading-content.mjs';
 import {paintReadingLeaf} from './reading-ink.js';
+import {sideNavigation} from './reading-frame.mjs';
 
 // Transparent native links sit on the printed page, following its four corners.
 function fitQuad(el,p,w,h){
@@ -20,8 +21,16 @@ export function createImmersiveReader({camera,onReturn,reduced,player,portrait})
  function visiblePages(){return single?[page]:[0,1];}
  function setMap(mesh,map){mesh.material.map=map;mesh.material.emissiveMap=map;mesh.material.needsUpdate=true;}
  function pageMesh(side){return book.folio.pages.find(m=>m.name.includes(side));}
+ function positionNavigation(){
+  const nav=$('.folio-navigation');
+  // Use the outer margin, clear of the facing page as well as the active one.
+  if(single&&sideNavigation(innerWidth,innerHeight))nav.dataset.side=page?'right':'left';
+  else delete nav.dataset.side;
+ }
+ window.addEventListener('resize',positionNavigation);
  function bindPages(){setMap(pageMesh('left'),ink[0].map);setMap(pageMesh('right'),ink[1].map);cornerMeshes.forEach(m=>m.visible=!!leaves[0].media);}
  function rebuildActions(){
+  positionNavigation();
   actions.replaceChildren();visibleActions=[];
   for(const i of visiblePages())for(const a of ink[i].actions){
    const el=document.createElement(a.kind==='link'?'a':'button');el.className='folio-paper-action';el.setAttribute('aria-label',a.label);el.title=a.label;el.style.visibility='hidden';

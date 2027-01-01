@@ -11,22 +11,32 @@ const center = shelfEye.map((v,i) => v + distance * forward[i] / length);
 const scale = 1.35;
 const pageWidth = DIMENSIONS.width * scale;
 
+// On short, wide phones the enlarged page can use the whole height. Leave
+// room on either side of the centered leaf for the controls and a gutter.
+export function sideNavigation(width, height) {
+  const fullPageWidth = height * DIMENSIONS.width / DIMENSIONS.height;
+  return height >= 220 && height <= 500 && (width - fullPageWidth) / 2 >= 160;
+}
+
 export function readingFrame(width, height, progress, focus = 0, pan = 0) {
   const aspect = width / height;
   const shelf = Math.tan(18.45*Math.PI/180) * Math.max(1, (aspect < .75 ? 1.46 : 1.5)/aspect);
   // Reserve space below the paper for the reader controls. A focused page
   // slides along the same plane, keeping the camera still even on a phone.
   const footer = Math.min(height*.23, width <= 700 ? 66 : 82);
+  const alongside = sideNavigation(width, height);
   const visibleHeight = DIMENSIONS.height * scale / (.93 - footer/height);
   // The automatic portrait view keeps the full page above the toolbar.
   // On wide screens a manually enlarged page can extend past the frame.
-  const fit = pages => Math.max(visibleHeight * (pages === 1 && aspect > .8 ? .81 : 1), pageWidth * pages / (aspect * .939));
+  const singleHeight = alongside ? DIMENSIONS.height * scale / .93 :
+    visibleHeight * (aspect > .8 ? .81 : 1);
+  const fit = pages => Math.max(pages === 1 ? singleHeight : visibleHeight, pageWidth * pages / (aspect * .939));
   const span = fit(2) + (fit(1) - fit(2)) * focus;
   const zoom = smooth((progress - .52) / .48);
   const tangent = shelf + (span/(2*distance) - shelf) * zoom;
   return {
     center, scale, fov: 360/Math.PI * Math.atan(tangent),
-    offsetY: span * footer / (2*height) * smooth((progress-.74)/.26),
+    offsetY: span * footer * (alongside ? 1 - focus : 1) / (2*height) * smooth((progress-.74)/.26),
     offsetX: -pan * pageWidth / 2
   };
 }

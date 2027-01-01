@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projects} from '../Website/project-data.mjs';
 import {engravings} from '../Website/library/engravings.mjs';
-import {readingFrame,readingPose,shelfEye,shelfAim} from '../Website/library/reading-frame.mjs';
+import {readingFrame,readingPose,shelfEye,shelfAim,sideNavigation} from '../Website/library/reading-frame.mjs';
 import {DIMENSIONS,uniformSlots} from '../Website/library/project-shelf-layout.mjs';
 import {PerspectiveCamera,Vector3} from '../Website/vendor/three/build/three.module.js';
 
@@ -31,6 +31,31 @@ test('portrait readers keep either complete page above the controls',()=>{
         assert.ok(y>0 && y<height-62, 'paper touches controls at '+width+'×'+height);
       }
     }
+  }
+});
+
+test('a focused landscape phone page fits at full height, clear of the side controls',()=>{
+  for(const [width,height] of [[568,320],[640,360],[740,320],[844,390],[932,430]]){
+    assert.ok(sideNavigation(width,height));
+    for(const direction of [-1,1]){
+      const frame=readingFrame(width,height,1,1,direction);
+      assert.ok(frame.fov<readingFrame(width,height,1).fov,'the focus action still enlarges text');
+      const camera=new PerspectiveCamera(frame.fov,width/height,.01,100);
+      camera.position.fromArray(shelfEye);
+      camera.lookAt(...shelfAim);
+      camera.updateMatrixWorld();
+      for(const edge of [0,1])for(const side of [-1,1]){
+        const corner=new Vector3(
+          frame.offsetX+direction*edge*DIMENSIONS.width*frame.scale,
+          frame.offsetY+side*DIMENSIONS.height*frame.scale/2,0
+        ).applyQuaternion(camera.quaternion).add(new Vector3(...frame.center)).project(camera);
+        assert.ok(Math.abs(corner.y)<1,'page clipped vertically');
+        assert.ok((1-Math.abs(corner.x))*width/2>=160,'controls cover the active page');
+      }
+    }
+  }
+  for(const [width,height] of [[320,568],[390,844],[480,375],[1024,768]]){
+    assert.equal(sideNavigation(width,height),false);
   }
 });
 

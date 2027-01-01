@@ -32,7 +32,8 @@
 }
 .on-scroll .gb-modal-inner{
   background:none;box-shadow:none;
-  width:min(654px,98vw,101vh);max-height:70dvh;
+  top:var(--writing-shift,0px);
+  width:min(654px,98vw,101vh);max-height:min(70dvh,var(--writing-height,100dvh));
   opacity:0;transition:opacity .17s ease;
 }
 .on-scroll.open[data-ready] .gb-modal-inner{opacity:1;transition:opacity .22s ease}
@@ -87,14 +88,26 @@
   .gb-footer{flex-wrap:wrap;gap:8px}
   .gb-send-btn{padding-inline:13px}
   .gb-status:not(:empty){order:1;flex-basis:100%}
+  .on-scroll[data-keyboard] .gb-title{font-size:26px;margin-bottom:12px}
+  .on-scroll[data-keyboard] .gb-body{row-gap:8px}
+  .on-scroll[data-keyboard] .gb-modal-inner{padding-block:8px}
+  .on-scroll[data-keyboard] .gb-field:not(.gb-message){grid-column:auto}
 }
 @media(max-height:599px){
-  .on-scroll .gb-modal-inner{max-height:80dvh;width:min(96vw,116vh);padding:4px 12px 10px}
+  .on-scroll .gb-modal-inner{max-height:min(max(76dvh,228px),var(--writing-height,100dvh));width:min(96vw,max(348px,116vh));padding:4px 12px 10px}
   .gb-title{font-size:24px;margin-bottom:8px}
   .gb-body{row-gap:8px}
   .gb-field{font-size:15px;gap:1px}
   .gb-field :is(input,textarea){padding:3px 6px;font-size:16px}
   .gb-field textarea{height:64px}
+  .on-scroll[data-keyboard] .gb-body{row-gap:4px}
+  .on-scroll[data-keyboard] .gb-field textarea{height:56px}
+}
+@media(max-height:350px){
+  .on-scroll .gb-modal-inner{padding-block:3px}
+  .gb-title{font-size:20px;margin-bottom:3px}
+  .gb-body{row-gap:4px}
+  .gb-field textarea{height:56px}
 }
 @media(prefers-reduced-motion:reduce){
   #guestbook-modal,.on-scroll .gb-modal-inner,.on-scroll.open[data-ready] .gb-modal-inner{transition:none}

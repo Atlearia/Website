@@ -103,22 +103,19 @@
       aspect-ratio: 1;
       overflow: hidden;
       flex: none;
-      isolation: isolate;
     }
 
+    /* Keep the same centered 1.12× crop for both frames. Sizing the media
+       directly avoids a transformed video layer inside the WebKit fade. */
     #loader-tree-video,
     #loader-tree-complete {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transform: scale(1.12);
-      pointer-events: none;
-    }
-
-    #loader-tree-complete {
       position: absolute;
-      inset: 0;
+      inset: -6%;
+      display: block;
+      width: 112%;
+      height: 112%;
+      object-fit: cover;
+      pointer-events: none;
     }
 
     #loader-tree-complete[hidden] { display: none; }
@@ -2695,8 +2692,10 @@
     const SWEEP_TARGET = new THREE.Vector3(-.045,.121,1.003);
     const SWEEP_DURATION = 1.9; // seconds
 
+    const shortTouchScreen = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
     function deskView() {
-      const span=Math.max(.444,(camera.aspect<.82 ? .55 : .653)/camera.aspect);
+      // Keep the entire cover in frame and use more of a short phone screen.
+      const span=Math.max(shortTouchScreen.matches ? .4 : .444,(camera.aspect<.82 ? .55 : .653)/camera.aspect);
       const fov=THREE.MathUtils.radToDeg(2*Math.atan(span/(2*(SWEEP_CAM_POS.y-.746))));
       return {position:SWEEP_CAM_POS.toArray(),target:SWEEP_TARGET.toArray(),fov};
     }

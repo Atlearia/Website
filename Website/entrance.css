@@ -59,7 +59,43 @@ body:not(.dev-mode) #controls-hint, #tap-prompt { display: none; }
 @keyframes entrance-arrive { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes entrance-prompt { from { opacity: 0; } to { opacity: 1; } }
 
-@media (max-width: 700px) {
+.orientation-hint { display: none; }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  .portfolio-entrance.ready:not(.leaving) + .orientation-hint {
+    display: flex;
+    position: fixed;
+    z-index: 41;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    align-items: center;
+    gap: 12px;
+    width: min(340px, calc(100% - 32px));
+    padding: 8px 4px 8px 16px;
+    border: 1px solid #dcb57870;
+    border-radius: 12px;
+    font: 400 14px/1.45 'Inter', sans-serif;
+    text-wrap: balance;
+    color: #faebd3;
+    background: #1c120bf2;
+    box-shadow: 0 4px 20px #0004;
+  }
+  .orientation-hint > svg { flex: none; color: #e8c47c; }
+  .orientation-hint button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .orientation-hint button:focus-visible { outline: 2px solid #ffe6ad; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
   .entrance-shade { background: linear-gradient(0deg, #100c0af5, #100c0ad9 28%, #100c0a35 62%, transparent); }
   .entrance-copy { left: 26px; top: auto; bottom: 10%; transform: none; width: calc(100vw - 52px); }
   .entrance-copy h1 { font-size: clamp(44px, 12.5vw, 62px); margin-bottom: 16px; }

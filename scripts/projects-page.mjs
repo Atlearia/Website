@@ -274,4 +274,16 @@ const styles = `
     nav{column-gap:1rem}
   }
   @media(max-width:370px){.byline{display:none}.top{align-items:flex-start}h2{flex-basis:100%}.viewer h2{flex-basis:60%}}
+  /* Let the video use the short dimension of a horizontal phone. Keep its
+     caption and close control visible alongside it through orientation changes. */
+  @media(max-height:500px) and (min-aspect-ratio:3/2) and (min-width:500px){
+    .viewer{display:grid;grid-template-columns:minmax(0,1fr) clamp(152px,25vw,230px);
+      grid-template-rows:auto auto 1fr auto;column-gap:14px;padding:8px 12px}
+    .viewer .top{display:contents}
+    .viewer button{grid-area:1/2;justify-self:end}
+    .viewer h2{grid-area:2/2;font-size:1.15rem}
+    .viewer video{grid-area:1/1/5/2;height:calc(94vh - 20px);height:calc(94dvh - 20px);
+      max-height:none;min-width:0;margin:0;object-fit:contain}
+    .viewer .caption,.viewer .error{grid-column:2;font-size:.88rem}
+  }
 `;
