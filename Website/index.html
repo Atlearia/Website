@@ -1259,6 +1259,7 @@
 
     async function probeDelivery() {
       const deadline = Date.now() + 65000;
+      let failedConnections = 0;
       for (const delay of [0, 1000, 3000, 6000, 12000, 18000, 20000]) {
         if (Date.now() + delay >= deadline) break;
         if (delay) await new Promise(resolve => setTimeout(resolve, delay));
@@ -1270,13 +1271,17 @@
             signal: check.signal, cache: 'no-store', credentials: 'omit',
             redirect: 'error', referrerPolicy: 'no-referrer',
           });
+          failedConnections = 0;
           if (response.ok) {
+            if (!response.headers.get('content-type')?.includes('application/json')) continue;
             const service = await response.json();
             return service.status === 'ok' && service.guestbook === true;
           }
           if (response.status < 500) break;
         } catch {
-          if (check.signal.aborted || !navigator.onLine) break;
+          // A slow first response or a 503 can recover during startup. When
+          // the browser refuses the connection entirely, retry just once.
+          if (check.signal.aborted || !navigator.onLine || ++failedConnections >= 2) break;
         } finally {
           clearTimeout(timer);
         }
@@ -1306,6 +1311,7 @@
       clearTimeout(closeTimer);
       returnTo=document.activeElement;
       if (!LOCAL_MODE && !posting) {
+        if (statusEl.classList.contains('offline')) letterStatus('');
         if (!statusEl.classList.contains('error')) draftBtn.hidden = true;
         const check = checkDelivery();
         // Keep the primary action stable. Offer a separate way to write if
@@ -1316,7 +1322,13 @@
         const slow = setTimeout(offerDraft, 3000);
         check.then(ready => {
           clearTimeout(slow);
-          if (!ready) offerDraft();
+          if (!modal.classList.contains('open') || posting || pendingLetter) return;
+          if (!ready) {
+            offerDraft();
+            if (!statusEl.textContent) letterStatus('Can’t connect. You can use email.', 'offline');
+          } else if (!statusEl.textContent) {
+            draftBtn.hidden = true;
+          }
         });
       }
       modal.classList.toggle('on-scroll',onScroll);

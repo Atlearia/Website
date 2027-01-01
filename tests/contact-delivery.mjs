@@ -17,7 +17,8 @@ async function mockDelivery(page, url, service) {
     if (req.method() === 'OPTIONS') return route.fulfill({ status:204, headers });
     const path = new URL(req.url()).pathname;
     if (req.method() === 'GET' && path === '/health') {
-      return route.fulfill({ headers, ...await service.health() });
+      const reply = await service.health();
+      return reply ? route.fulfill({ headers, ...reply }) : route.abort('blockedbyclient');
     }
     service.requests.push(path);
     if (path !== '/api/guestbook' || req.method() !== 'POST') return route.abort();
@@ -39,6 +40,23 @@ async function mockDelivery(page, url, service) {
 
 const healthy = {json:{ status:'ok', guestbook:true }};
 const saved = {status:201, json:{ok:true}};
+export async function verifyBlockedDelivery(page, url) {
+  const service = { requests: [], health: () => null, post: () => saved };
+  const {msg,button,draft} = await mockDelivery(page,url,service);
+  await draft.waitFor({timeout:5000});
+  await msg.fill('Keep this draft when the browser blocks requests.');
+  await button.click();
+  await page.locator('#gb-status.error').waitFor({timeout:5000});
+  assert.ok(await button.isEnabled());
+  assert.deepEqual(service.requests, []);
+  await draft.click();
+  assert.equal(new URL(await page.evaluate(()=>window.testDraft)).searchParams.get('body'), await msg.inputValue());
+  service.health = () => healthy;
+  await button.click();
+  await page.locator('#gb-status.success').waitFor();
+  assert.deepEqual(service.requests, ['/api/guestbook']);
+}
+
 export async function verifyLetterDelivery(page, url, ready) {
   const requests = [];
   let online = ready;
