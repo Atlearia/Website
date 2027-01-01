@@ -5,6 +5,14 @@
 .archive-ui .archive-cabinet-target[data-catalogue]:hover,.archive-ui .archive-cabinet-target[data-catalogue]:focus-visible{border-color:transparent;background:transparent;box-shadow:none;outline:none}
 .archive-ui .archive-cabinet-target[data-catalogue]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .archive-ui .archive-book-target:focus-visible{opacity:0;outline:none;box-shadow:none}
+.archive-ui .archive-contact-fallback{
+  position:absolute;right:16px;top:max(16px,env(safe-area-inset-top));touch-action:manipulation;
+}
+@media(max-aspect-ratio:4/5){
+  .archive-ui .archive-contact-fallback{
+    right:50%;transform:translateX(50%);top:auto;bottom:max(88px,env(safe-area-inset-bottom) + 60px);
+  }
+}
 
 .archive-ui .archive-book-caption{border:0;box-shadow:0 5px 18px #0006;background:#201d14ef}
 .archive-ui .archive-book-caption small{display:block;margin-top:6px;color:#e2c691}

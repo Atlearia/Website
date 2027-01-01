@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRoomModels, models, sceneUrl } from '../Website/scene-assets.mjs';
+import { loadRoomModels, models, sceneUrl, roomTexturePlugin } from '../Website/scene-assets.mjs';
 
 test('room downloads start together, exclude the loom and use decoded sizes for progress', async () => {
   const keys = ['room', 'wall', 'cabinet', 'stand'];
@@ -44,4 +44,33 @@ test('preview handles unknown sizes, optional contact failure and required model
       if (url === './' + models.wall) throw Error('wall unavailable');
     }
   },()=>{}), /wall unavailable/);
+});
+
+test('room decoding bounds concurrent work and releases only superseded bitmaps', async () => {
+  const closed = [], resized = [];
+  let active = 0, peak = 0;
+  const parser = {
+    json: {materials: [
+      {pbrMetallicRoughness: {baseColorTexture: {index:0}}, normalTexture:{index:1}},
+      {emissiveTexture:{index:2}, extensions:{KHR_materials_specular:{specularColorTexture:{index:3}}}},
+    ]},
+    async loadTextureImage(index) {
+      peak = Math.max(peak, ++active);
+      await new Promise(resolve=>setImmediate(resolve));
+      active--;
+      return {image:{index, close(){closed.push(index);}}};
+    },
+  };
+  roomTexturePlugin(texture=>{
+    const {index} = texture.image;
+    if(index !== 1) {
+      resized.push(index);
+      texture.image = {index, small:true};
+    }
+  })(parser).beforeRoot();
+  const maps = await Promise.all([0,1,2,3].map(i=>parser.loadTextureImage(i)));
+  assert.equal(peak,2);
+  assert.deepEqual(resized,[0,2]);
+  assert.deepEqual(closed,resized);
+  assert.deepEqual(maps.map(m=>!!m.image.small),[true,false,true,false]);
 });

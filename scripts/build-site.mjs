@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { galleryStyles, models, textures } from '../Website/scene-assets.mjs';
 import { optimizeModel, optimizeTexture } from './optimize-models.mjs';
+import { contactPage } from './contact-page.mjs';
 import { projectsPage } from './projects-page.mjs';
 
 const require = createRequire(new URL('../Website/package.json', import.meta.url));
@@ -173,5 +174,6 @@ for (const [link, file] of links) {
 const gallery = await Promise.all(galleryStyles.map(inlineStyles));
 page = page.replace('</head>', () => gallery.join('\n') + '\n</head>');
 emit('index.html', Buffer.from(secureHtml(page)));
+emit('contact/index.html', Buffer.from(secureHtml(contactPage(html))));
 emit('projects/index.html', Buffer.from(secureHtml(projectsPage())));
 console.log('Pages build:', count, 'files,', (size / 1048576).toFixed(1), 'MiB');

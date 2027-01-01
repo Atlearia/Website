@@ -170,6 +170,7 @@ export function projectsPage(catalogue = projects) {
     <a class="back" aria-label="Back to Ning Ye’s desk" href="/">${icon('back')}</a>
     <h1>Projects</h1>
     <span class="byline">Ning Ye</span>
+    <a class="contact" href="/contact/">Contact</a>
   </header>
   <div class="controls" hidden>
     <nav aria-label="Filter projects">${tabs.join('')}</nav>
@@ -212,6 +213,7 @@ const styles = `
   .back svg{width:53%;height:auto}
   .back:hover{border-color:var(--gold)}
   h1{font:400 clamp(2.4rem,7.2vw,5rem)/1 Georgia,serif;letter-spacing:.025em;text-transform:uppercase}
+  .contact{display:flex;min-height:44px;align-items:center;text-decoration:underline;text-underline-offset:4px}
   .byline{margin-left:auto;color:var(--gold);font:italic 1.65rem Georgia,serif}
   .controls{justify-content:space-between;margin-bottom:1.75rem;gap:.9rem 2rem;flex-wrap:wrap}
   nav{gap:0 clamp(1.1rem,2.5vw,2.3rem);flex-wrap:wrap}
@@ -273,7 +275,8 @@ const styles = `
     h1{font-size:9.6vw}
     nav{column-gap:1rem}
   }
-  @media(max-width:370px){.byline{display:none}.top{align-items:flex-start}h2{flex-basis:100%}.viewer h2{flex-basis:60%}}
+  @media(max-width:510px){.byline{display:none}.contact{margin-left:auto;font-size:14px}header{gap:8px}h1{font-size:clamp(26px,8vw,38px)}}
+  @media(max-width:370px){.top{align-items:flex-start}h2{flex-basis:100%}.viewer h2{flex-basis:60%}}
   /* Let the video use the short dimension of a horizontal phone. Keep its
      caption and close control visible alongside it through orientation changes. */
   @media(max-height:500px) and (min-aspect-ratio:3/2) and (min-width:500px){

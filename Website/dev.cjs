@@ -23,6 +23,12 @@ const server=http.createServer(async (req,res)=>{
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405).end();return;}
   try{
     const route=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+    if(/^\/contact(?:\/(?:index\.html)?)?$/.test(route)){
+      const {contactPage}=await import('../scripts/contact-page.mjs');
+      const page=Buffer.from(contactPage(fs.readFileSync(path.join(root,'index.html'),'utf8')));
+      res.writeHead(200,{'Content-Type':types['.html'],'Cache-Control':'no-cache','Content-Length':page.length});
+      res.end(req.method==='HEAD'?undefined:page);return;
+    }
     if(route==='/projects'||route==='/projects/'||route==='/projects/index.html'){
       const {projectsPage}=await import('../scripts/projects-page.mjs');
       const page=Buffer.from(projectsPage());

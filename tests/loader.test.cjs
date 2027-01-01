@@ -51,7 +51,7 @@ function setup() {
   });
   return {
     loader: window.sceneLoader, get: id => document.getElementById(id), listeners, document,
-    tick() { now += 21000; watchdog(); },
+    tick(delay = 21000) { now += delay; watchdog(); },
     finish() {
       for (let i = 0; timeout && i < 10; i++) {
         now += timeoutDelay;
@@ -135,6 +135,17 @@ test('stalls expose retry and fresh download activity recovers', () => {
   assert.ok(!get('loader').classList.contains('slow'));
   assert.equal(get('loader-retry').hidden, true);
   assert.equal(get('loader-percent').textContent, '45%');
+});
+
+test('slow but active connections get contact and projects without a false stall', () => {
+  const {loader, tick, get} = setup();
+  loader.downloadStarted();
+  tick(7000);
+  loader.progress(10,100);
+  tick(6000);
+  assert.ok(get('loader').classList.contains('alternatives'));
+  assert.ok(!get('loader').classList.contains('slow'));
+  assert.ok(get('loader-retry').hidden);
 });
 
 test('progress never resets when totals disappear or late download events arrive', () => {

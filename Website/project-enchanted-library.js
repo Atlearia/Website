@@ -40,7 +40,7 @@ export async function preloadGallery() {
   }
   const [pullMotion,finish]=await Promise.all([
     fetch('./project-assets/collection-pull-motion.json').then(r=>{if(!r.ok)throw Error('Collection handle motion unavailable');return r.json();}),
-    preloadStandTextures().catch(error=>{console.warn('Contact textures unavailable',error);return null;}),
+    preloadStandTextures(),
     preloadMagicLaurel(),preloadHandcraftedFolio()
   ]);
   return {pullMotion,finish};
@@ -84,12 +84,18 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
   camera.layers.enable(2);
   const target=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,samples:4,depthTexture:new THREE.DepthTexture(innerWidth,innerHeight)});
   const composer=new EffectComposer(renderer,target);
+  // RenderPass always draws geometry into readBuffer with 4× MSAA and depth.
+  // Only the contact focus pass writes a full-screen image into writeBuffer.
+  composer.writeBuffer.samples=0;
+  composer.writeBuffer.depthTexture=null;
+  composer.writeBuffer.depthBuffer=false;
   composer.setSize(innerWidth,innerHeight);
   composer.addPass(new RenderPass(scene,camera));
   const focusPass=createContactFocus(camera);
   composer.addPass(focusPass);
   const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.055,.3,2.8);
-  composer.addPass(bloom);composer.addPass(new OutputPass());
+  const outputPass=new OutputPass();
+  composer.addPass(bloom);composer.addPass(outputPass);
   const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment(),environment=pmrem.fromScene(room,.04);room.dispose();pmrem.dispose();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const compactShelf=matchMedia('(max-aspect-ratio: 4/5)');
@@ -117,7 +123,7 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
     const reading=['open','opening','closing'].includes(phase),busy=['loading','error','filtering','travelling'].includes(phase),doorsBusy=!menu.hidden||(cabinetCatalogue?.progress||0)>0;
     readButton.hidden=phase!=='open';closeButton.hidden=!reading;closeButton.disabled=phase==='closing';
     catalogue.hidden=key!=='bookshelf'||reading||busy;
-    post.hidden=!contact||catalogue.hidden||doorsBusy||!index.hidden;
+    post.hidden=catalogue.hidden||doorsBusy||!index.hidden;
     $('.archive-shelf-nav').hidden=key!=='bookshelf'||reading||doorsBusy||cataloguePage(filterProjects(filter),shelfPage).pages<=1;
     $('[data-shelf-prev]').disabled=busy||shelfPage===0;$('[data-shelf-next]').disabled=busy||shelfPage>=cataloguePage(filterProjects(filter),shelfPage).pages-1;
     $('.archive-book-targets').inert=reading||busy||doorsBusy||!index.hidden||key!=='bookshelf';
@@ -401,7 +407,9 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
     if(journey.direction<0&&journey.time===0){finishLeave();return;}
     if(journey.direction>0&&journey.time===1){
       journey=null;phase='idle';ui.hidden=false;controlsDirty=true;applyCamera();positionControls();updateControls();
-      if(pending?.type==='project'){const next=pending;pending=null;openProject(next.id);}else catalogue.focus({preventScroll:true});
+      if(new URLSearchParams(location.search).has('contact')){
+        pending=null;showContact(true);
+      }else if(pending?.type==='project'){const next=pending;pending=null;openProject(next.id);}else catalogue.focus({preventScroll:true});
     }
   }
   function openProject(id,origin=null){
@@ -508,11 +516,11 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
   closeButton.onclick=closeProject;readButton.onclick=showReader;
   $('#archive-search').oninput=renderIndex;$('[data-shelf-prev]').onclick=()=>chooseShelf(shelfPage-1);$('[data-shelf-next]').onclick=()=>chooseShelf(shelfPage+1);
   post.onclick=()=>showContact(true);
-  post.onpointerenter=()=>{setHover(null);contact.setHover(true);};
-  post.onfocus=()=>contact.setHover(true);
-  post.onpointerdown=()=>contact.setPressed(true);
+  post.onpointerenter=()=>{setHover(null);contact?.setHover(true);};
+  post.onfocus=()=>contact?.setHover(true);
+  post.onpointerdown=()=>contact?.setPressed(true);
   post.onblur=post.onpointerleave=post.onpointercancel=()=>{
-    contact.setHover(false);contact.setPressed(false);
+    contact?.setHover(false);contact?.setPressed(false);
   };
   catalogue.onclick=showCatalogue;catalogue.onfocus=()=>cabinetCatalogue?.setHover('toggle');catalogue.onblur=()=>cabinetCatalogue?.setHover(null);$('[data-index]').onclick=()=>showIndex();$('[data-hide-index]').onclick=()=>{closePanels();$('[data-index]').focus();};
   catalogue.onpointerenter=()=>{setHover(null);cabinetCatalogue?.setHover('toggle');};
@@ -537,9 +545,9 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
     if(!index.hidden&&!index.contains(e.target)&&!$('[data-index]').contains(e.target))closePanels();
   });
   document.addEventListener('keydown',e=>{
-    if(!active||player.active||immersive.active||collectionIndex.dialog.open||e.defaultPrevented||e.repeat&&e.key==='Escape')return;
+    if(!active||player.active||immersive.active||collectionIndex.dialog.open||e.defaultPrevented||e.repeat&&e.key==='Escape'||document.querySelector('#guestbook-modal.open'))return;
     if(key==='contact'){
-      if(e.key==='Escape'&&!document.querySelector('#guestbook-modal.open')){e.preventDefault();leave();}
+      if(e.key==='Escape'){e.preventDefault();leave();}
       return;
     }
     ui.dataset.input='keyboard';
@@ -566,7 +574,9 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
     contact?.updateLetter(Math.min(delta,.08));
     for(const plate of plates)plate.update(Math.min(delta,.08),key==='bookshelf'&&phase==='idle',!compactShelf.matches&&!selected);
     if(key==='contact'){
-      if(contact.update(Math.min(delta,.08)))finishContact();
+      // Travel and unrolling are time-based. Capping time per frame made
+      // the form wait for 32 renders even when a phone was dropping frames.
+      if(contact.update(delta))finishContact();
       else if(phase==='travelling'&&contact.progress===1)phase='idle';
       return;
     }
@@ -626,6 +636,9 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
       // Let the bloom die away before handing control back to the reader.
       bloom.strength=.055*api.distanceFromBook;
       bloom.enabled=bloom.strength>.0001;
+      // Output goes straight to the canvas. Only undo a preceding focus swap
+      // so each new frame starts with the multisampled scene target.
+      outputPass.needsSwap=focusPass.enabled;
       renderer.info.autoReset=false;renderer.info.reset();
       composer.render(delta);renderer.info.autoReset=true;
     },
@@ -637,7 +650,11 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
     player.close();
     const params=new URL(location.href).searchParams;
     const target=params.has('contact')?'contact':params.get('projects');
-    if(target==='contact'&&active&&key==='contact'&&phase==='closing'){
+    // History can advance twice while the camera is still approaching the
+    // shelf. Follow the newest direction, then resolve contact on arrival.
+    if(active&&key==='bookshelf'&&journey){
+      journey.direction=target==='bookshelf'||target==='contact'?1:-1;
+    }else if(target==='contact'&&active&&key==='contact'&&phase==='closing'){
       contact.resume();phase='travelling';
     }else if(target==='contact'&&active&&key==='bookshelf')showContact(true);
     else if((target==='bookshelf'||target==='contact')&&!active)void enter(target);
@@ -656,6 +673,11 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
     if(stand&&finish)contact=createContact({stand,finish,camera,controls,root,reduced,onBack:leave,environment:environment.texture,renderer,atlas,focusPass});
   }catch(error){console.error('Contact stand unavailable',error);}
   if(contact)cabinetCatalogue.targets.set('contact',contact.target);
+  else{
+    // With no 3D stand there is no projected envelope to aim for. Keep a
+    // visible way to reach the same standalone form used from the desk.
+    post.className='archive-contact-fallback';post.textContent='Contact';
+  }
   if(initial){await enter(initial);if(requestedProject&&key==='bookshelf')pending={type:'project',id:requestedProject};}
   if(typeof __PAGES_BUILD__==='undefined'&&params.get('preview')==='record'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     const {installPreviewRecorder}=await import('./project-preview.js');

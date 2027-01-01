@@ -31,14 +31,15 @@ function penumbra(parent,width,height,x,y,z,opacity,ground=false){
 
 export function preloadStandTextures(){
   const loader=new T.TextureLoader();
-  return Promise.all([
-    loader.loadAsync(sceneUrl(textures.brass)),
-    loader.loadAsync(sceneUrl(textures.normal))
-  ]);
+  // A missing surface finish must not remove the whole contact interaction.
+  return Promise.all([textures.brass,textures.normal].map(async file=>{
+    try{return await loader.loadAsync(sceneUrl(file));}
+    catch(error){console.warn('Contact texture unavailable',file,error);return null;}
+  }));
 }
 function prepareStand(gltf,[patina,normal],environment,atlas){
-  patina.colorSpace=T.SRGBColorSpace;
-  for(const t of [patina,normal]){
+  if(patina)patina.colorSpace=T.SRGBColorSpace;
+  for(const t of [patina,normal])if(t){
     t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
   }
   const asset=gltf.scene;
@@ -146,6 +147,7 @@ export function createContact({stand,finish,camera,controls,root,reduced,onBack,
     links.append(el);
   }
   const write=links.querySelector('button');
+  const touch=matchMedia('(pointer:coarse)');
   const modal=document.getElementById('guestbook-modal');
   const pen=createWritingQuill({quill,sheet,camera,modal,reduced});
   const form=modal.querySelector('.gb-modal-inner');
@@ -227,7 +229,13 @@ export function createContact({stand,finish,camera,controls,root,reduced,onBack,
       const a=xy(x-w/2,y),b=xy(x+w/2,y),mid=xy(x,y);
       const width=b.distanceTo(a),height=xy(x,y+h/2).distanceTo(xy(x,y-h/2));
       const gap=Math.min(...hits.filter(o=>o.y!==y).map(o=>mid.distanceTo(xy(x,o.y))));
-      const touchHeight=Math.min(Math.max(42,height),gap-1);
+      let touchHeight=Math.min(Math.max(42,height),gap-1);
+      // Grow the first and last rows into the free paper on either side.
+      // Keep the shared boundary between the labels so a tap stays unambiguous.
+      if(touch.matches&&touchHeight<44){
+        const edge=!hits.some(o=>o.y<y)?-1:!hits.some(o=>o.y>y)?1:0;
+        if(edge){mid.y+=edge*(44-touchHeight)/2;touchHeight=44;}
+      }
       const angle=Math.atan2(b.y-a.y,b.x-a.x);
       Object.assign(el.style,{left:mid.x+'px',top:mid.y+'px',width:width+'px',height:touchHeight+'px',
         transform:'translate(-50%,-50%) rotate('+angle+'rad)'});
@@ -281,7 +289,7 @@ export function createContact({stand,finish,camera,controls,root,reduced,onBack,
     }
     engraving.update(dt,!back.hidden&&!zoom);
     const invited=!links.hidden&&!zoom&&(write.matches(':hover,:focus-visible')||feather.matches(':hover'));
-    pen.update(dt,zoom,composing,invited);
+    pen.update(Math.min(dt,.08),zoom,composing,invited);
     if(!links.hidden)layout();
     return time===0&&direction<0;
   }

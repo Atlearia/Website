@@ -23,7 +23,7 @@ const sum = (a, b) => a + b;
 // FileLoader reports decompressed bytes, whereas HTTP Content-Length can
 // describe a gzip stream. Use build sizes when available, and don't count a
 // model twice when the loader delivers several progress events in a frame.
-export async function loadRoomModels(loader, progress, assets = manifest) {
+export async function loadRoomModels(loader, progress, assets = manifest, roomLoader = loader) {
   const keys = ['room', 'wall', 'cabinet', 'stand'];
   const sizes = keys.map(key => assets[models[key]]?.size || 0);
   const received = keys.map(() => 0);
@@ -34,7 +34,8 @@ export async function loadRoomModels(loader, progress, assets = manifest) {
   };
   const entries = await Promise.all(keys.map(async (key, i) => {
     try {
-      const model = await loader.loadAsync(sceneUrl(models[key], assets), event => report(i, event));
+      const decoder = key === 'room' ? roomLoader : loader;
+      const model = await decoder.loadAsync(sceneUrl(models[key], assets), event => report(i, event));
       return [key, model];
     } catch (error) {
       // The email form remains available if the optional stand cannot load.
@@ -44,4 +45,43 @@ export async function loadRoomModels(loader, progress, assets = manifest) {
     }
   }));
   return Object.fromEntries(entries);
+}
+
+// Bound the number of full-size room bitmaps alive during mobile startup.
+// The GLTFLoader hook runs before materials clone or reuse a texture, including
+// for EXT_texture_webp. Keep extension-only maps at their authored size.
+export function roomTexturePlugin(resize) {
+  return parser => ({
+    name: 'RoomTextureBudget',
+    beforeRoot() {
+      const resizeIds = new Set();
+      for (const m of parser.json.materials ?? []) {
+        const pbr = m.pbrMetallicRoughness;
+        for (const slot of [pbr?.baseColorTexture, pbr?.metallicRoughnessTexture,
+          m.normalTexture, m.occlusionTexture, m.emissiveTexture]) {
+          if (slot) resizeIds.add(slot.index);
+        }
+      }
+      const load = parser.loadTextureImage.bind(parser);
+      // One pair of decodes overlaps image work with the next canvas copy.
+      const lanes = [Promise.resolve(), Promise.resolve()];
+      let next = 0;
+      parser.loadTextureImage = (index, ...args) => {
+        const lane = next++ % lanes.length;
+        const task = lanes[lane].then(async () => {
+          const texture = await load(index, ...args);
+          if (texture && resizeIds.has(index)) {
+            const original = texture.image;
+            resize(texture);
+            // Embedded, self-contained images belong only to this parser.
+            // Texture clones share the updated Three source.
+            if (texture.image !== original) original?.close?.();
+          }
+          return texture;
+        });
+        lanes[lane] = task.then(() => {}, () => {});
+        return task;
+      };
+    },
+  });
 }
