@@ -23,7 +23,11 @@ function setup() {
           focus() { document.activeElement = this; },
           pause() { this.paused = true; },
           play() { this.paused = false; return Promise.resolve(); },
-          addEventListener() {},
+          addEventListener(type, handler) { listeners.set(id + ':' + type, handler); },
+          append(child) { child.parentNode = this; },
+          before(child) { child.parentNode = this.parentNode; },
+          showModal() { this.open = true; },
+          close() { this.open = false; },
           setAttribute(key, value) { this.attributes[key] = value; },
           removeAttribute(key) { delete this.attributes[key]; },
           classList: {
@@ -50,7 +54,7 @@ function setup() {
     requestAnimationFrame: callback => { animation = callback; return 1; }, cancelAnimationFrame() {}
   });
   return {
-    loader: window.sceneLoader, get: id => document.getElementById(id), listeners, document,
+    loader: window.sceneLoader, get: id => document.getElementById(id), listeners, document, window,
     tick(delay = 21000) { now += delay; watchdog(); },
     finish() {
       for (let i = 0; timeout && i < 10; i++) {
@@ -213,6 +217,48 @@ test('renderer failure after entry restores the fallback with keyboard focus', (
   finish();
   assert.ok(get('loader').classList.contains('failed'));
   assert.ok(!get('loader').classList.contains('hidden'));
+  assert.equal(document.activeElement, get('loader-projects'));
+});
+
+test('only a finished room in dev mode can preview the fallback and return', () => {
+  const {loader, get, finish, listeners, window, document} = setup();
+  const open = listeners.get('fallback-btn:click');
+  const preview = get('fallback-preview');
+  window.__devMode = true;
+  open();
+  assert.ok(!preview.open);
+  loader.complete(() => {});
+  finish();
+  window.__devMode = false;
+  open();
+  assert.ok(!preview.open);
+  window.__devMode = true;
+  for (const close of [listeners.get('close-fallback:click'), loader.closePreview]) {
+    open();
+    assert.ok(preview.open);
+    assert.equal(get('loader').parentNode, preview);
+    assert.equal(document.activeElement, get('loader-projects'));
+    assert.ok(!get('loader-retry').hidden);
+    close();
+    assert.ok(!preview.open);
+    assert.ok(get('loader').classList.contains('hidden'));
+    assert.ok(!get('loader').classList.contains('failed'));
+    assert.equal(document.activeElement, get('fallback-btn'));
+  }
+});
+
+test('a real failure during preview cannot be dismissed back to a broken room', () => {
+  const {loader, get, finish, listeners, window, document} = setup();
+  loader.complete(() => {});
+  finish();
+  window.__devMode = true;
+  listeners.get('fallback-btn:click')();
+  loader.fail(new Error('WebGL context lost'));
+  loader.closePreview();
+  assert.ok(!get('fallback-preview').open);
+  assert.ok(get('loader').classList.contains('failed'));
+  assert.ok(!get('loader').classList.contains('hidden'));
+  assert.ok(!get('loader-retry').hidden);
   assert.equal(document.activeElement, get('loader-projects'));
 });
 
