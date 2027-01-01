@@ -14,7 +14,7 @@ test('the lightweight form shares the letter controls and posts through the same
     assert.equal(page.split('id="'+id+'"').length,2);
   }
   assert.doesNotMatch(page, /<script [^>]*src=|\.glb|WebGLRenderer|__adminToken|fonts\.googleapis|visitor-log|<button[^>]+gb-modal-close/);
-  assert.match(page, /<a href="mailto:[^"]+">/);
+  assert.match(page, /<noscript><a href="mailto:[^"]+">[^<]+<\/a><\/noscript>/);
 });
 
 test('loading and projects offer a direct contact link with no dependency on the room', () => {

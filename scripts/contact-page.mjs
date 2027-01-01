@@ -25,9 +25,17 @@ export function contactPage(home) {
     </div>
     <noscript>You can reach me by email.</noscript>
   </section>
-  <footer><a href="mailto:${address}">${address}</a></footer>
+  <footer>
+    <noscript><a href="mailto:${address}">${address}</a></noscript>
+  </footer>
 </main>
 <script>${script}
+    // Keep an ordinary email link available even when scripts are disabled.
+    // The CDN otherwise replaces static mail links with a script-dependent URL.
+    const email = document.createElement('a');
+    email.href = 'mailto:' + contactAddress;
+    email.textContent = contactAddress;
+    document.querySelector('footer').append(email);
     openGuestbook(false, false);
 </script>
 </body>
