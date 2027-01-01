@@ -36,3 +36,18 @@ export async function verifyProjectFallback(page, url, failure = 'bundle') {
   assert.ok(!requested.slice(start).some(path => /\.(glb|wasm|mp4)($|\?)|\/scene-[\w-]+\.js/.test(path)));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
+
+export async function verifyContextLoss(page, url) {
+  await page.route('https://ningye-api.onrender.com/**', route => route.abort());
+  await page.goto(url, {waitUntil:'domcontentloaded'});
+  await page.locator('.portfolio-entrance.ready button').waitFor();
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#canvas-container canvas');
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+  });
+  await page.locator('#loader.failed #loader-projects').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'loader-projects');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(new URL('/projects/', url).href);
+  assert.equal(await page.locator('article').count(), projects.length);
+}

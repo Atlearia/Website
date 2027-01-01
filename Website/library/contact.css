@@ -36,6 +36,9 @@
   opacity:0;transition:opacity .17s ease;
 }
 .on-scroll.open[data-ready] .gb-modal-inner{opacity:1;transition:opacity .22s ease}
+/* Preserve an open draft if the underlying 3D parchment disappears. */
+#loader.failed ~ #guestbook-modal.on-scroll {background:#120a04ae}
+#loader.failed ~ #guestbook-modal.on-scroll .gb-modal-inner {opacity:1;background:#efd4a1}
 #guestbook-modal button{cursor:pointer;min-height:44px;font:inherit}
 .gb-modal-close,#gb-draft:not(.gb-send-btn){padding:0 6px 0 0;background:none;color:#40270f;border:0;white-space:nowrap}
 .gb-modal-close:hover,#gb-draft:hover{text-decoration:underline;text-underline-offset:5px}

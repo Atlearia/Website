@@ -147,6 +147,8 @@
     }
 
     /* A real HTML link also works if scripting or the scene bundle is blocked. */
+    /* A hidden loader must be focusable immediately after a renderer crash. */
+    #loader.failed { transition: none; }
     #loader:is(.static, .failed, .slow) {
       overflow: auto;
       justify-content: safe center;
@@ -1344,6 +1346,9 @@
       cancelPendingLetter();
       modal.classList.remove('open');
       modal.inert=true;
+      if (document.getElementById('loader').classList.contains('failed')) {
+        document.getElementById('loader-projects').focus();
+      }
       const restore=returnTo;
       closeTimer=setTimeout(()=>{
         modal.hidden=true;
@@ -1991,7 +1996,7 @@
           loader.classList.remove('hidden');
           loader.classList.add('failed');
           retry.hidden = false;
-          if (wasOpen && !document.activeElement?.matches('input,textarea')) projects.focus();
+          if (wasOpen && !document.getElementById('guestbook-modal').classList.contains('open')) projects.focus();
         }
       };
 
