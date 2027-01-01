@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 
-// Use a fresh mobile touch context. Rotate in place so a reload, a lost
-// draft or a stale projection cannot pass as a responsive layout.
-export async function verifyPhoneRotation(page, url, snapshot = async () => {}) {
+// Run in a fresh touch context for each portrait start size. A cold start
+// at 375×667 caught a WebKit loader crash that rotating there did not.
+export async function verifyPhoneRotation(page, url, snapshot = async () => {}, start = {width:320,height:568}) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('https://ningye-api.onrender.com/**', route => route.abort());
@@ -17,12 +17,12 @@ export async function verifyPhoneRotation(page, url, snapshot = async () => {}) 
   const desk = id => page.locator('[data-desk="' + id + '"]');
   const tip = page.getByRole('button',{name:'Dismiss landscape tip'});
   const enter = page.locator('.entrance-prompt');
-  await page.setViewportSize({width:320,height:568});
+  await page.setViewportSize(start);
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await tip.waitFor();
   await page.waitForFunction(()=>getComputedStyle(document.getElementById('loader')).opacity==='0');
   await snapshot('portrait');
-  await rotate(568,320);
+  await rotate(start.height,start.width);
   assert.ok(await tip.isHidden());
   assert.ok(await enter.isVisible());
   await snapshot('landscape');
@@ -35,7 +35,7 @@ export async function verifyPhoneRotation(page, url, snapshot = async () => {}) 
   await enter.tap();
   await desk('next').tap();
   await desk('projects').waitFor();
-  for (const [width,height] of [[320,568],[568,320],[390,844],[844,390],[412,915],[915,412],[768,1024]]) {
+  for (const [width,height] of [[320,568],[568,320],[375,667],[667,375],[390,844],[844,390],[412,915],[915,412],[768,1024]]) {
     await rotate(width,height);
     const buttons = await page.locator('[data-desk]:visible').evaluateAll(elements => elements.map(el => {
       const b = el.getBoundingClientRect();

@@ -86,6 +86,16 @@
       pointer-events: none;
     }
 
+    /* On touch screens, retire the video layer before fading in WebGL.
+       Overlapping those layers during the fade can crash mobile WebKit. */
+    @media (pointer: coarse) {
+      #loader { transition: none; }
+    }
+    @media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+      #loader.hidden ~ #canvas-container { animation: room-arrive .6s ease; }
+    }
+    @keyframes room-arrive { from { opacity: 0; } }
+
     /* Keep the artwork and controls in separate boxes: video compositing must
        never cover text, and metadata loading must not move the layout. */
     .loader-content {
