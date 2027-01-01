@@ -4,7 +4,19 @@ import {constrainTip,curlPositions,liftedHeight,makeFold} from './desk-page-curl
 import {pages as faces,actions,printDesk} from './desk-ink.js';
 const base = new URL('./assets/desk-book/', import.meta.url);
 
-export async function installDeskBook(gltf, camera, renderer, navigate) {
+export async function preloadDeskBook() {
+  const names = ['left-vellum','right-vellum','ash','bearing'];
+  const [surface, images] = await Promise.all([
+    fetch(new URL('surface.json',base)).then(response => {
+      if (!response.ok) throw new Error('Desk book surface unavailable');
+      return response.json();
+    }),
+    Promise.all(names.map(name => new THREE.TextureLoader().loadAsync(new URL(name+'.webp',base).href)))
+  ]);
+  return {surface, images, names};
+}
+
+export function installDeskBook(gltf, camera, renderer, navigate, {surface, images, names}) {
   // GLTFLoader sanitizes punctuation in object names. Resolve the original node.
   let binding;
   gltf.scene.traverse(object => {
@@ -22,14 +34,6 @@ export async function installDeskBook(gltf, camera, renderer, navigate) {
     return material;
   });
   binding.material=Array.isArray(binding.material)?deskMaterials:deskMaterials[0];
-  const names = ['left-vellum','right-vellum','ash','bearing'];
-  const [surface, images] = await Promise.all([
-    fetch(new URL('surface.json',base)).then(response => {
-      if (!response.ok) throw new Error('Desk book surface unavailable');
-      return response.json();
-    }),
-    Promise.all(names.map(name => new THREE.TextureLoader().loadAsync(new URL(name+'.webp',base).href)))
-  ]);
   const maps = Object.fromEntries(names.map((name,i) => [name,images[i]]));
   for (const map of images) {
     map.colorSpace = THREE.SRGBColorSpace;
@@ -37,6 +41,9 @@ export async function installDeskBook(gltf, camera, renderer, navigate) {
   }
 
   printDesk(maps,images[0].anisotropy);
+  // The full-resolution illustrations are now painted into the ink canvases.
+  delete maps.ash;
+  delete maps.bearing;
   const rest = {left:new Float32Array(surface.left),right:new Float32Array(surface.right)};
   const {columns,rows} = surface;
   const group = new THREE.Group();

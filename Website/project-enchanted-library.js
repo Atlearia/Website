@@ -5,6 +5,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { consolidate, installLibraryAlcove } from './project-geometry.js';
+import { replacedRoomNodes } from './room-layout.mjs';
+import { galleryStyles, models, sceneUrl } from './scene-assets.mjs';
 import { makeBook, disposeBook } from './project-bindings.js';
 import {createCollectionIndex,sections} from './library/collection-index.mjs';
 import {DIMENSIONS,uniformSlots} from './library/project-shelf-layout.mjs';
@@ -19,7 +21,7 @@ import {createMagicLaurel,preloadMagicLaurel} from './library/magic-laurel.js';
 import {preloadHandcraftedFolio} from './library/handcrafted-folio.js';
 import {readingFrame,readingPose,shelfEye,shelfAim} from './library/reading-frame.mjs';
 import {createContactFocus} from './library/contact-focus.js';
-import {createContact} from './library/contact-scroll.js';
+import {createContact,preloadStandTextures} from './library/contact-scroll.js';
 import {createImmersiveReader} from './library/immersive-reader.js';
 import {bookMedia,playLabel} from './library/reading-content.mjs';
 import {createDemoPlayer} from './library/demo-player.js';
@@ -31,9 +33,21 @@ const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const vec=(...args)=>new THREE.Vector3(...args);
 const laurelMark='<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M24 41C7 36 7 16 17 7M24 41C41 36 41 16 31 7"/><path d="M17 34Q5 34 9 25Q18 26 17 34ZM13 24Q4 20 11 14Q18 19 13 24ZM14 15Q10 7 18 5Q22 12 14 15ZM31 34Q43 34 39 25Q30 26 31 34ZM35 24Q44 20 37 14Q30 19 35 24ZM34 15Q38 7 30 5Q26 12 34 15Z" fill="currentColor" fill-opacity=".65"/></g></svg>';
 
-export async function createProjectGallery({scene,camera,renderer,controls,loader,onEnter,onLeave,initial,deskView}) {
-  await Promise.all([preloadMagicLaurel(),preloadHandcraftedFolio()]);
-  for(const href of ['./project-library.css','./library/collection-index.css','./library/room-library.css','./library/immersive-reader.css']){const css=document.createElement('link');css.rel='stylesheet';css.href=href;document.head.append(css);}
+export async function preloadGallery() {
+  // Pages includes these styles at the end of the document head.
+  if(typeof __PAGES_BUILD__==='undefined')for(const href of galleryStyles){
+    const css=document.createElement('link');css.rel='stylesheet';css.href=href;document.head.append(css);
+  }
+  const [pullMotion,finish]=await Promise.all([
+    fetch('./project-assets/collection-pull-motion.json').then(r=>{if(!r.ok)throw Error('Collection handle motion unavailable');return r.json();}),
+    preloadStandTextures().catch(error=>{console.warn('Contact textures unavailable',error);return null;}),
+    preloadMagicLaurel(),preloadHandcraftedFolio()
+  ]);
+  return {pullMotion,finish};
+}
+
+export async function createProjectGallery({scene,camera,renderer,controls,loader,onEnter,onLeave,initial,deskView},
+  {wall,cabinet,stand},{pullMotion,finish}) {
   const ui=document.createElement('section');ui.className='archive-ui';ui.hidden=true;ui.setAttribute('aria-label','Project library');
   ui.innerHTML=`
     <button class="engraved-control" data-leave aria-keyshortcuts="Escape">← Back to book</button>
@@ -84,16 +98,12 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
   const immersive=createImmersiveReader({camera,onReturn:()=>closeProject(),reduced,player,portrait:compactShelf});
   const ray=new THREE.Raycaster();ray.layers.set(2);const pointer=new THREE.Vector2();
   const cache=new Map(),books=[];let enchantment=null,spellTime=0,awardTime=0;
-  const oldPlant=scene.getObjectByName('Hanging_Plant')||scene.getObjectByName('Hanging Plant');
-  if(oldPlant)oldPlant.visible=false; // Its actual meshes are fitted into the new alcove export.
-  // The same globe meshes are fitted as an intact assembly in the Blender asset.
-  for(const name of ['Icosphere','Enclosing_Ring','Mesh_0.002','SpinnerRing_1','SpinnerRing_2','SpinnerRing_3','SpinnerRing_4','Mesh_0.003','Octagon cut diamond.001']){
+  for(const name of replacedRoomNodes){
     const part=scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name))||scene.getObjectByName(name);if(part)part.visible=false;
   }
   const collectionIndex=createCollectionIndex({scene:renderer.domElement,onSelect:chooseCategory,onHome:()=>chooseCategory('all')});
   const skip=document.createElement('button');skip.className='room-skip-enchantment';skip.textContent='Skip enchantment';skip.hidden=true;skip.onclick=finishFilter;ui.append(skip);
-  const [alcove,pullMotion]=await Promise.all([loader.loadAsync('./project-assets/enchanted-room-wall.glb'),fetch('./project-assets/collection-pull-motion.json').then(r=>{if(!r.ok)throw Error('Collection handle motion unavailable');return r.json();})]);
-  installLibraryAlcove(scene,alcove.scene);
+  installLibraryAlcove(scene,wall.scene);
   let active=false,key='bookshelf',phase='idle',current=null,selected=null,hovered=null,progress=0,filter='all',version=0,down=null,pending=null;
   let journey=null;
   let arrangement=[],returnFocus=null,controlsDirty=true,shelfPage=0,libraryInstallation=null,cabinetCatalogue=null;
@@ -246,7 +256,12 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
   }
   async function load(which){
     if(cache.has(which))return cache.get(which);
-    const promise=Promise.all([loader.loadAsync(`./project-assets/${which==='bookshelf'?'enchanted-cabinet':which}.glb`),fetch(`./project-assets/${which}.json`).then(r=>{if(!r.ok)throw Error('Camera data could not be loaded.');return r.json();})]).then(([gltf,meta])=>{
+    // The shelf follows the interactive camera. Only the loom uses a baked track.
+    const data=which==='bookshelf'?Promise.resolve([cabinet]):Promise.all([
+      loader.loadAsync(sceneUrl(models.loom)),
+      fetch('./project-assets/loom.json').then(r=>{if(!r.ok)throw Error('Camera data could not be loaded.');return r.json();})
+    ]);
+    const promise=data.then(([gltf,meta])=>{
       let library=null,mixer=null;
       if(which==='bookshelf')library=buildLibrary(gltf,pullMotion);
       else{consolidate(gltf.scene,gltf.animations);mixer=new THREE.AnimationMixer(gltf.scene);for(const clip of gltf.animations){const a=mixer.clipAction(clip);a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true;a.play();}mixer.setTime(0);}
@@ -445,25 +460,32 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
     }
     camera.clearViewOffset();camera.updateProjectionMatrix();camera.updateMatrixWorld();
   }
-  function projectToScreen(point){const v=point.clone().project(camera);return {x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,z:v.z};}
+  const corner=vec();
+  function projectToScreen(object,x,y,z){
+    corner.set(x,y,z).applyMatrix4(object.matrixWorld).project(camera);
+    return {x:(corner.x+1)*innerWidth/2,y:(1-corner.y)*innerHeight/2};
+  }
   function positionControls(){
-    if(key!=='bookshelf'||!current?.installation)return;
-    current.installation.updateWorldMatrix(true,true);
+    // Hidden shelf controls are inert through extraction and return. Their
+    // positions refresh in finishClosing before they can receive input again.
+    if(key!=='bookshelf'||!current?.installation||selected)return;
     for(const plate of plates)plate.layout();
     for(const [action,target] of cabinetCatalogue.targets){
       const button=action==='toggle'?catalogue:action==='contact'?post:menu.querySelector(`[data-filter="${action}"]`);
-      const points=[];for(const x of [-1,1])for(const y of [-1,1])points.push(projectToScreen(target.object.localToWorld(vec(target.center[0]+x*target.width/2,target.center[1]+y*target.height/2,target.center[2]))));
+      target.object.updateWorldMatrix(true,false);
+      const points=[];for(const x of [-1,1])for(const y of [-1,1])points.push(projectToScreen(target.object,target.center[0]+x*target.width/2,target.center[1]+y*target.height/2,target.center[2]));
       const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
       Object.assign(button.style,{left:`${Math.min(...xs)}px`,top:`${Math.min(...ys)}px`,width:`${Math.max(...xs)-Math.min(...xs)}px`,height:`${Math.max(...ys)-Math.min(...ys)}px`});
     }
     for(const b of books){
       if(!b.shown)continue;
-      const points=[];for(const x of [-.012,b.width])for(const y of [-b.height/2,b.height/2])for(const z of [-.054,.054])points.push(projectToScreen(b.group.localToWorld(vec(x,y,z))));
+      b.group.updateWorldMatrix(true,false);
+      const points=[];for(const x of [-.012,b.width])for(const y of [-b.height/2,b.height/2])for(const z of [-.054,.054])points.push(projectToScreen(b.group,x,y,z));
       const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
       Object.assign(b.button.style,{left:`${Math.min(...xs)}px`,top:`${Math.min(...ys)}px`,width:`${Math.max(...xs)-Math.min(...xs)}px`,height:`${Math.max(...ys)-Math.min(...ys)}px`});
     }
     if(hovered&&phase==='idle'){
-      const anchor=projectToScreen(hovered.group.localToWorld(vec(0,hovered.height/2+.025,0)));
+      const anchor=projectToScreen(hovered.group,0,hovered.height/2+.025,0);
       tooltip.style.left=`${Math.max(145,Math.min(innerWidth-145,anchor.x))}px`;
       tooltip.style.top=`${Math.max(105,anchor.y-12)}px`;
     }
@@ -626,15 +648,16 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
   const requestedProject=selection.projectId;filter=selection.category;shelfPage=cataloguePage(filterProjects(filter),Number(params.get('shelf')||1)-1).page;if(requestedProject)shelfPage=Math.floor(filterProjects(filter).findIndex(p=>p.id===requestedProject)/SHELF_CAPACITY);
   renderIndex();
   const preparedLibrary=await load('bookshelf');
+  cabinet=null; // The cache owns the live scene. Release the GLTF parser and source buffers.
   current=preparedLibrary;
   let atlas;
   current.model.traverse(o=>{if(o.material?.name?.startsWith('Approved aged walnut'))atlas=o.material.map;});
   try{
-    contact=await createContact({loader,camera,controls,root,reduced,onBack:leave,environment:environment.texture,renderer,atlas,focusPass});
+    if(stand&&finish)contact=createContact({stand,finish,camera,controls,root,reduced,onBack:leave,environment:environment.texture,renderer,atlas,focusPass});
   }catch(error){console.error('Contact stand unavailable',error);}
   if(contact)cabinetCatalogue.targets.set('contact',contact.target);
   if(initial){await enter(initial);if(requestedProject&&key==='bookshelf')pending={type:'project',id:requestedProject};}
-  if(params.get('preview')==='record'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+  if(typeof __PAGES_BUILD__==='undefined'&&params.get('preview')==='record'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     const {installPreviewRecorder}=await import('./project-preview.js');
     installPreviewRecorder({state:()=>api.state,hover:id=>setHover(books.find(b=>b.project.id===id)||null),open:openProject,close:closeProject,read:showReader,closeReader:immersive.hide,turn:direction=>immersive.navigate(direction),ink:()=>immersive.ink,catalogue:showCatalogue,filter:chooseCategory},canvas);
   }

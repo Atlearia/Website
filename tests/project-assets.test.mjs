@@ -111,14 +111,15 @@ test('the exported cabinet retains the installation anchor and both shelf levels
   for(const height of [.33,.92])assert.ok(shelves.some(n=>Math.abs(n.translation[1]-height)<1e-6));
 });
 
-test('book mesh optimization preserves the opening hinge and all click targets',async()=>{
+async function loadBindingModules(){
   // Canvas is only a texture source here. These are geometry assertions, not a
   // substitute for visual or browser validation of the artwork.
   const context2d=new Proxy({
     measureText:value=>({width:value.length*18}),
     createLinearGradient:()=>({addColorStop(){}}),
   },{get:(target,key)=>key in target?target[key]:(()=>{}),set:(target,key,value)=>(target[key]=value,true)});
-  const context=vm.createContext({console,document:{createElement:()=>({getContext:()=>context2d})},performance,URL});
+  const fetch=async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(path.resolve(site,url),'utf8'))});
+  const context=vm.createContext({console,document:{createElement:()=>({getContext:()=>context2d})},performance,URL,fetch});
   const modules=new Map();
   function load(file){
     if(modules.has(file))return modules.get(file);
@@ -130,11 +131,20 @@ test('book mesh optimization preserves the opening hinge and all click targets',
     if(specifier.startsWith('three/addons/'))return path.join(site,'vendor/three/examples/jsm',specifier.slice(13));
     return path.resolve(path.dirname(ref.identifier),specifier);
   }
-  const binding=load(path.join(site,'project-bindings.js'));
-  await binding.link((specifier,ref)=>load(resolve(specifier,ref)));await binding.evaluate();
+  async function get(file){
+    const mod=load(path.join(site,file));
+    if(mod.status==='unlinked')await mod.link((specifier,ref)=>load(resolve(specifier,ref)));
+    await mod.evaluate();return mod.namespace;
+  }
+  const binding=await get('project-bindings.js');
+  return {binding,get};
+}
+
+test('book mesh optimization preserves the opening hinge and all click targets',async()=>{
+  const {binding}=await loadBindingModules();
   const {projects}=await import('../Website/project-data.mjs');
   for(const project of projects){
-    const book=binding.namespace.makeBook(project);let meshes=0,hingeMeshes=0;
+    const book=binding.makeBook(project);let meshes=0,hingeMeshes=0;
     book.group.traverse(o=>{if(o.isMesh){meshes++;assert.equal(o.userData.projectId,project.id);assert.equal(o.layers.mask,4);}});
     book.hinge.traverse(o=>{if(o.isMesh)hingeMeshes++;});
     assert.equal(book.hinge.parent,book.group);assert.ok(hingeMeshes>=3);
@@ -142,6 +152,89 @@ test('book mesh optimization preserves the opening hinge and all click targets',
     assert.ok(book.hinge.children.some(o=>o.isMesh&&o.material.map),'cover texture remains on the hinged board');
     assert.equal(book.hinge.rotation.y,0);
   }
+});
+
+test('batching preserves the triangle stream and keeps shared vertices in indexed groups',async()=>{
+  const {get}=await loadBindingModules();
+  const T=await get('vendor/three/build/three.module.js');
+  const {consolidate}=await get('project-geometry.js');
+  for(const mixed of [false,true]){
+    const root=new T.Group(),material=new T.MeshStandardMaterial(),g=new T.BoxGeometry();
+    const a=new T.Mesh(g,material),b=new T.Mesh(mixed?g.toNonIndexed():g,material);
+    b.position.set(1,2,3);root.add(a,b);
+    consolidate(root,[]);
+    assert.equal(root.children.length,1);
+    const merged=root.children[0].geometry;
+    assert.equal(Boolean(merged.index),!mixed);
+    const flat=merged.index?merged.toNonIndexed():merged;
+    const expected=g.toNonIndexed(),translated=expected.clone().translate(1,2,3);
+    for(const key of ['position','normal','uv']){
+      assert.deepEqual([...flat.attributes[key].array],[...expected.attributes[key].array,...translated.attributes[key].array]);
+    }
+  }
+});
+
+test('folio buffers are shared by size while ink, animation and lifetime remain independent',async()=>{
+  const {binding,get}=await loadBindingModules();
+  const T=await get('vendor/three/build/three.module.js');
+  T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+  const {preloadHandcraftedFolio}=await get('library/handcrafted-folio.js');
+  await preloadHandcraftedFolio();
+  const {projects}=await import('../Website/project-data.mjs');
+  const {DIMENSIONS}=await import('../Website/library/project-shelf-layout.mjs');
+  const make=(project,dimensions=DIMENSIONS)=>binding.makeBook(project,null,{
+    dimensions,handcrafted:true,deferInk:true,bindingLaurel:true
+  });
+  const a=make(projects[0]),b=make(projects[1]),c=make(projects[2],{...DIMENSIONS,width:.28});
+  const [first,second,small]=[a,b,c].map(book=>book.folio.pages[0]);
+  assert.equal(first.geometry,second.geometry);
+  assert.notEqual(first.material,second.material);
+  assert.notEqual(first.geometry,small.geometry);
+  const g=first.geometry,p=new T.Vector3();
+  for(const attr of [g.attributes.position,...g.morphAttributes.position]){
+    for(let i=0;i<attr.count;i++)assert.ok(g.boundingBox.containsPoint(p.fromBufferAttribute(attr,i)));
+  }
+  a.folio.update(1);
+  assert.equal(first.morphTargetInfluences[0],1);
+  assert.equal(second.morphTargetInfluences[0],0);
+  let releases=0;
+  first.geometry.addEventListener('dispose',()=>releases++);
+  binding.disposeBook(a);assert.equal(releases,0);
+  binding.disposeBook(b);assert.equal(releases,1);
+  binding.disposeBook(c);
+});
+
+test('static laurel bounds enclose every leaf while shimmer updates only colour',async()=>{
+  const {get}=await loadBindingModules();
+  const T=await get('vendor/three/build/three.module.js');
+  const {createMagicLaurel,preloadMagicLaurel}=await get('library/magic-laurel.js');
+  await preloadMagicLaurel();
+  const {DIMENSIONS}=await import('../Website/library/project-shelf-layout.mjs');
+  const group=new T.Group(),hinge=new T.Group();group.add(hinge);
+  const laurel=createMagicLaurel({group,hinge,...DIMENSIONS});
+  const instances=[];
+  group.traverse(o=>{if(o.isInstancedMesh)instances.push(o);});
+  assert.equal(instances.length,3);
+  const [leaves]=instances;
+  for(const copy of instances){
+    assert.ok(copy.frustumCulled);
+    assert.ok(copy.boundingSphere.equals(leaves.boundingSphere));
+    assert.equal(copy.instanceMatrix,leaves.instanceMatrix);
+  }
+  const p=new T.Vector3(),matrix=new T.Matrix4(),vertices=leaves.geometry.attributes.position;
+  for(let i=0;i<leaves.count;i++){
+    leaves.getMatrixAt(i,matrix);
+    for(let j=0;j<vertices.count;j++){
+      assert.ok(leaves.boundingSphere.containsPoint(p.fromBufferAttribute(vertices,j).applyMatrix4(matrix)));
+    }
+  }
+  const version=leaves.instanceMatrix.version,colors=leaves.instanceColor.array.slice();
+  laurel.update({time:2,hover:.9});
+  assert.notDeepEqual(leaves.instanceColor.array,colors);
+  laurel.update({time:4,reduced:true,hover:1});
+  assert.deepEqual(leaves.instanceColor.array,colors);
+  assert.equal(leaves.instanceMatrix.version,version);
+  laurel.dispose();
 });
 
 test('cabinet doors keep their hinges, stay visible, and conceal every shelf slot before reordering',async()=>{

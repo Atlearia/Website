@@ -3,7 +3,7 @@ import * as T from 'three';
 let leafSource;
 export async function preloadMagicLaurel(){
   if(leafSource)return;
-  const response=await fetch(new URL('../project-assets/magic-laurel-leaf.json',import.meta.url));
+  const response=await fetch('./project-assets/magic-laurel-leaf.json');
   if(!response.ok)throw Error('The magical laurel leaf could not load.');
   leafSource=await response.json();
 }
@@ -21,7 +21,17 @@ export function createMagicLaurel(book){
     poses.push({x:side*.060*Math.sin(a),y:.030*(1-Math.cos(a)),z:Math.sin(a)*.002,
       angle:side*(-Math.PI/2+a*.78+(rank? .78:-.65)),scale:(.49+Math.sin((i+1)/10*Math.PI)*.12)*(rank?.76:1),i,side});
   }
-  const leaves=new T.InstancedMesh(geometry,material,poses.length);leaves.instanceMatrix.setUsage(T.DynamicDrawUsage);leaves.frustumCulled=false;root.add(leaves);
+  // Only the colour shimmers. Fixed local transforms let Three cull each
+  // inlay against the camera as the book and its hinge move around the room.
+  const leaves=new T.InstancedMesh(geometry,material,poses.length);
+  const pose=new T.Object3D(),color=new T.Color();
+  poses.forEach((p,j)=>{
+    pose.position.set(p.x,p.y,p.z);pose.rotation.set(0,0,p.angle);
+    pose.scale.setScalar(p.scale);pose.updateMatrix();leaves.setMatrixAt(j,pose.matrix);
+  });
+  leaves.computeBoundingSphere();
+  root.position.set(-.0105,book.height*.29,0);root.rotation.set(0,-Math.PI/2,0);root.scale.set(.76,.70,.14);
+  root.add(leaves);
   const stemPoints=[];
   for(const side of [-1,1])for(let i=0;i<28;i++){
     for(const a of [i/28*1.50,(i+1)/28*1.50])stemPoints.push(new T.Vector3(side*.060*Math.sin(a),.030*(1-Math.cos(a)),Math.sin(a)*.002));
@@ -45,23 +55,23 @@ export function createMagicLaurel(book){
   root.traverse(o=>{o.layers.set(2);o.userData.projectId=book.project?.id;});
   // The leaves open their book; diffuse light ignores hits.
   root.traverse(o=>{if(o!==leaves)o.raycast=()=>{};});
-  const pose=new T.Object3D(),color=new T.Color();
   const fittings=[];
-  let elapsed=0;
+  let elapsed=0,previousShimmer;
   function update({time=elapsed,hover=0,reveal=0,reduced=false,dissolve=0}={}){
     elapsed=time;const t=reduced?0:time,h=T.MathUtils.clamp(hover,0,1);
     const u=T.MathUtils.clamp((reveal-.30)/.70,0,1),r=u*u*u*(u*(u*6-15)+10);
     root.visible=dissolve<.995;for(const fitting of fittings)fitting.visible=root.visible&&(!book.reading||!fitting.name.includes('inside'));
     material.opacity=.94*(1-dissolve);
-    root.position.set(-.0105,book.height*.29,0);root.rotation.set(0,-Math.PI/2,0);root.scale.set(.76,.70,.14);
-    const sweep=(t*.14)%1;
-    poses.forEach((p,j)=>{
-      const distance=Math.abs(p.i/9-sweep),shimmer=reduced?0:Math.exp(-distance*distance*70)*(.035*r+h*.025);
-      pose.position.set(p.x,p.y,p.z);pose.rotation.set(0,0,p.angle);
-      pose.scale.setScalar(p.scale);pose.updateMatrix();leaves.setMatrixAt(j,pose.matrix);
-      color.setRGB(.84+shimmer,.75+shimmer,.54+shimmer*.6);leaves.setColorAt(j,color);
-    });
-    leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;
+    const amplitude=reduced?0:.035*r+h*.025;
+    if(amplitude!==0||previousShimmer!==0){
+      const sweep=(t*.14)%1;
+      poses.forEach((p,j)=>{
+        const distance=Math.abs(p.i/9-sweep),shimmer=Math.exp(-distance*distance*70)*amplitude;
+        color.setRGB(.84+shimmer,.75+shimmer,.54+shimmer*.6);leaves.setColorAt(j,color);
+      });
+      leaves.instanceColor.needsUpdate=true;
+      previousShimmer=amplitude;
+    }
     material.emissiveIntensity=1.12+r*.25+h*.38;
     stem.material.opacity=(.38+r*.14)*(1-dissolve);
     aureole.material.uniforms.strength.value=(.18+r*.035+h*.07)*(1-dissolve);

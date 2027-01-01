@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {sceneUrl,textures} from '../scene-assets.mjs';
 import {smooth,clamp01} from '../project-motion.mjs';
 import {consolidate} from '../project-geometry.js';
 import {createWritingQuill} from './writing-quill.js';
@@ -28,13 +29,14 @@ function penumbra(parent,width,height,x,y,z,opacity,ground=false){
   return shadow;
 }
 
-async function prepareStand(loader,environment,atlas){
-  const textures=new T.TextureLoader();
-  const [gltf,patina,normal]=await Promise.all([
-    loader.loadAsync('./project-assets/correspondence.glb'),
-    textures.loadAsync('./project-assets/weathering/brass-color.png'),
-    textures.loadAsync('./project-assets/weathering/brass-normal.png')
+export function preloadStandTextures(){
+  const loader=new T.TextureLoader();
+  return Promise.all([
+    loader.loadAsync(sceneUrl(textures.brass)),
+    loader.loadAsync(sceneUrl(textures.normal))
   ]);
+}
+function prepareStand(gltf,[patina,normal],environment,atlas){
   patina.colorSpace=T.SRGBColorSpace;
   for(const t of [patina,normal]){
     t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
@@ -120,8 +122,8 @@ async function prepareStand(loader,environment,atlas){
   return {asset,plate,box,letter,axis,sheet,quill,hits,sample,clearInk};
 }
 
-export async function createContact({loader,camera,controls,root,reduced,onBack,environment,renderer,atlas,focusPass}){
-  const {asset,plate,box,letter,axis,sheet,quill,hits,sample,clearInk}=await prepareStand(loader,environment,atlas);
+export function createContact({stand,finish,camera,controls,root,reduced,onBack,environment,renderer,atlas,focusPass}){
+  const {asset,plate,box,letter,axis,sheet,quill,hits,sample,clearInk}=prepareStand(stand,finish,environment,atlas);
   root.add(asset);
   const rest=letter.position.clone();
   let hover=0,wanted=false,pressed=false;

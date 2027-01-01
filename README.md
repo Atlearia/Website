@@ -33,7 +33,11 @@ npm --prefix Website audit
 node scripts/build-site.mjs
 ```
 
-Use a fresh destination for each build. Pass a path relative to the repository root to choose another output directory. The default is `_site`. The builder verifies the vendored Three.js modules against the lockfile, validates model headers and generates the page's script policy. Add new external scene data and styles to the asset list in `scripts/build-site.mjs`. Development previews, Blender working files and server code stay outside the Pages artifact.
+Use a fresh destination for each build. Pass a path relative to the repository root to choose another output directory. The default is `_site`. The builder verifies the vendored modules against the locked packages, bundles the scene with esbuild and generates the page's script policy. Development previews, Blender working files and server code stay outside the Pages artifact.
+
+The local preview loads original exports. Pages uses versioned files produced by `scripts/optimize-models.mjs`. The room omits mesh data for the hidden originals listed in `Website/room-layout.mjs` and keeps the material and transform for the replacement wall. Keep that list in sync with the cabinet installation when changing the scene. The builder checks compressed geometry against the original bytes and lossless WebP against the decoded pixels. A new export with an unfamiliar room layout keeps its full geometry. No mesh simplification or texture resizing is applied by the builder.
+
+Register models and textures in `Website/scene-assets.mjs` and other external data and styles in `scripts/build-site.mjs`. Root the runtime URLs at the page so they work in both the module tree and the bundle. Serve a fresh Pages build over HTTP when checking asset compression or loading performance.
 
 The browser checks in `tests/desk-navigation.mjs`, `tests/project-demos.mjs` and `tests/writing-quill.mjs` each take a fresh Playwright page and a preview URL. The demo check needs an H.264-capable browser such as Chrome. It plays each clip and simulates a failed request to check recovery. The writing check blocks guestbook submissions. The Blender scripts document work on the original local master scenes. Those editable sources and reference studies are separate from the web exports.
 

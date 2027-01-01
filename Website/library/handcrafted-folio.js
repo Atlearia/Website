@@ -1,21 +1,24 @@
 import * as THREE from 'three';
+import {sceneUrl,textures} from '../scene-assets.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 let source,stock;
 export async function preloadHandcraftedFolio(){
   if(source&&stock)return;
   const [data,paper]=await Promise.all([
-    fetch(new URL('../project-assets/handcrafted-folio.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Handcrafted folio could not load');return r.json();}),
-    new THREE.TextureLoader().loadAsync(new URL('../project-assets/cotton-paper.png',import.meta.url).href)
+    fetch('./project-assets/handcrafted-folio.json').then(r=>{if(!r.ok)throw Error('Handcrafted folio could not load');return r.json();}),
+    new THREE.TextureLoader().loadAsync(sceneUrl(textures.paper))
   ]);
   source=data;stock=paper;stock.colorSpace=THREE.SRGBColorSpace;stock.anisotropy=8;
 }
 export function paperStock(){return stock?.image;}
 
-// Topology, UV coordinates and relaxed-page shapes come directly from Blender.
-// Only project-specific ink is composed at runtime. Every page stays on its hinge.
-export function createHandcraftedFolio({group,hinge,width,height,leather,leftMap,rightMap,hasVideo=false}){
-  if(!source)throw Error('Preload the Blender folio before creating a binding');
+// All copies of a binding size use the same immutable Blender buffers.
+// The mesh, morph weights, hinge, materials and ink remain per book.
+const bindings=new Map();
+function bindingGeometry(width,height){
+  const key=width+':'+height;
+  if(bindings.has(key))return bindings.get(key);
   const sX=width/source.dimensions.width,sY=height/source.dimensions.height;
   const grouped=new Map();
   for(const p of source.parts){
@@ -31,6 +34,24 @@ export function createHandcraftedFolio({group,hinge,width,height,leather,leftMap
     if(!grouped.has(key))grouped.set(key,{side:p.side,kind:p.kind,geometries:[]});
     grouped.get(key).geometries.push(g);
   }
+  const parts=[];
+  for(const {side,kind,geometries} of grouped.values()){
+    const geometry=geometries.length===1?geometries[0]:mergeGeometries(geometries);
+    if(geometries.length>1)geometries.forEach(g=>g.dispose());
+    // Narrow, overlapping spines have broad bounding spheres. The raycaster
+    // can reject adjacent books using bounds that include both page shapes.
+    geometry.computeBoundingBox();
+    parts.push({side,kind,geometry});
+  }
+  const binding={key,parts,users:0};
+  bindings.set(key,binding);
+  return binding;
+}
+
+export function createHandcraftedFolio({group,hinge,width,height,leather,leftMap,rightMap,hasVideo=false}){
+  if(!source)throw Error('Preload the Blender folio before creating a binding');
+  const binding=bindingGeometry(width,height);
+  binding.users++;
   const stockMap=stock.clone();stockMap.needsUpdate=true;
   leftMap ??= stockMap;
   rightMap ??= stockMap;
@@ -41,9 +62,7 @@ export function createHandcraftedFolio({group,hinge,width,height,leather,leftMap
     corner:new THREE.MeshStandardMaterial({color:'#987747',roughness:.64,metalness:.55}),
   };
   const pages=[],relaxed=[];
-  for(const {side,kind,geometries} of grouped.values()){
-    const geometry=geometries.length===1?geometries[0]:mergeGeometries(geometries);
-    if(geometries.length>1)geometries.forEach(g=>g.dispose());
+  for(const {side,kind,geometry} of binding.parts){
     const material=kind==='page'?new THREE.MeshStandardMaterial({
       map:side==='left'?leftMap:rightMap,roughness:.96,metalness:0,
       bumpMap:stockMap,bumpScale:.00035,side:THREE.DoubleSide,
@@ -55,7 +74,14 @@ export function createHandcraftedFolio({group,hinge,width,height,leather,leftMap
     if(mesh.morphTargetInfluences)relaxed.push(mesh);
     if(kind==='page')pages.push(mesh);
   }
-  return {pages,update(progress){
+  let released=false;
+  return {pages,release(geometries){
+    if(!released){
+      released=true;
+      if(--binding.users===0)bindings.delete(binding.key);
+    }
+    if(binding.users)for(const {geometry} of binding.parts)geometries.delete(geometry);
+  },update(progress){
     const t=THREE.MathUtils.clamp((progress-.58)/.42,0,1),ease=t*t*(3-2*t);
     relaxed.forEach(m=>m.morphTargetInfluences[0]=ease);
   }};

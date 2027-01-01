@@ -1715,6 +1715,7 @@
       let target = 0;
       let targetProgress = null;
       let displayedProgress = 0;
+      let paintedProgress = null;
       let lastFrameAt = Date.now();
       let completionShownAt = null;
       let outroStarted = false;
@@ -1728,10 +1729,14 @@
       const terminal = () => state === 'ready' || state === 'failed';
 
       function paintProgress() {
+        if (paintedProgress === displayedProgress) return;
         const rounded = Math.floor(displayedProgress);
-        percent.textContent = rounded + '%';
+        if (paintedProgress === null || Math.floor(paintedProgress) !== rounded) {
+          percent.textContent = rounded + '%';
+          track.setAttribute('aria-valuenow', String(rounded));
+        }
         fill.style.transform = `scaleX(${displayedProgress / 100})`;
-        track.setAttribute('aria-valuenow', String(rounded));
+        paintedProgress = displayedProgress;
       }
 
       function show(value, message) {
@@ -1739,7 +1744,7 @@
         // Store measured milestones; the animation loop displays the distance
         // between them without ever getting ahead of completed work.
         if (value !== null) targetProgress = Math.max(targetProgress ?? 0, value);
-        status.textContent = message;
+        if (status.textContent !== message) status.textContent = message;
         track.classList.toggle('indeterminate', targetProgress === null);
         if (targetProgress === null) {
           percent.textContent = '…';
@@ -1965,16 +1970,17 @@
   </script>
 
   <script type="module" id="scene-module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { meshDecoder } from './model-decoder.mjs';
+    import { loadRoomModels } from './scene-assets.mjs';
+    import { preloadDeskBook, installDeskBook } from './desk-book.js';
+    import { preloadGallery, createProjectGallery } from './project-enchanted-library.js';
+
     try {
     const LOCAL_MODE = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-    // Catch dependency and startup failures explicitly, without treating errors
-    // from unrelated page scripts (including blocked analytics) as fatal.
-    const [THREE, { OrbitControls }, { GLTFLoader }, { DRACOLoader }] = await Promise.all([
-      import('three'),
-      import('three/addons/controls/OrbitControls.js'),
-      import('three/addons/loaders/GLTFLoader.js'),
-      import('three/addons/loaders/DRACOLoader.js')
-    ]);
 
     // Optional diagnostics must never prevent the scene from loading. In normal
     // mode no hardware probe or benchmark runs unless adaptive rendering is enabled.
@@ -2213,7 +2219,7 @@
     }
 
     const ffGeo = new THREE.BufferGeometry();
-    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPositions, 3));
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPositions, 3).setUsage(THREE.DynamicDrawUsage));
 
     let deskFireflySize=.12;
     const ffMat = new THREE.PointsMaterial({
@@ -2358,118 +2364,113 @@
     const gltfLoader = new GLTFLoader();
     gltfLoader.setDRACOLoader(dracoLoader);
 
-    const MODEL_URL = 'assets/Room_optimized.glb';
+    gltfLoader.setMeshoptDecoder(meshDecoder);
 
     let mixer;
     let projectGallery;
     let updateDeskBook;
 
+    const params = new URLSearchParams(location.search);
+    const section = params.has('contact') ? 'contact' : params.get('projects');
+    const initial = ['bookshelf', 'loom', 'contact'].includes(section) ? section : null;
     window.sceneLoader.downloadStarted();
-    gltfLoader.load(
-      MODEL_URL,
-      async (gltf) => {
-        try {
-          window.sceneLoader.preparing();
-          console.log('[ANIM-DEBUG] gltf callback fired, animations:', gltf.animations.length,
-            gltf.animations.map(a => a.name));
-          const model = gltf.scene;
+    // Load the four visible installations, desk artwork and book data together.
+    // Avoid rendering partial scenes underneath the opaque loading screen.
+    Promise.all([
+      loadRoomModels(gltfLoader, (loaded, total) => window.sceneLoader.progress(loaded, total)),
+      preloadDeskBook().catch(error => {
+        // A missing desk illustration must not break direct library or contact links.
+        if (!initial) throw error;
+        console.warn('Desk book pages could not load.', error);
+        return null;
+      }),
+      preloadGallery()
+    ]).then(async ([models, desk, gallery]) => {
+      const gltf = models.room;
+      window.sceneLoader.preparing();
+      // Free the room's decoder workers. A future on-demand model can
+      // still start its own decoder if it needs Draco.
+      dracoLoader.dispose();
+      gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath('/draco/'));
+      const model = gltf.scene;
 
-          // Optional hardware analysis must not hold a loaded scene indefinitely.
-          if (ENABLE_ADAPTIVE_QUALITY) {
-            await Promise.race([analyzeQuality(), new Promise(resolve => setTimeout(resolve, 5000))]);
-          }
+      // Optional hardware analysis must not hold a loaded scene indefinitely.
+      if (ENABLE_ADAPTIVE_QUALITY) {
+        await Promise.race([analyzeQuality(), new Promise(resolve => setTimeout(resolve, 5000))]);
+      }
 
-          // crunch textures using the (possibly updated) MAX_TEX limit
-          shrinkAllTextures(model);
+      // crunch textures using the (possibly updated) MAX_TEX limit
+      shrinkAllTextures(model);
 
-          // force shadows on everything, kinda expensive but looks better
-          model.traverse(child => {
-            if (child.isMesh) {
-              child.castShadow = true;
-              child.receiveShadow = true;
-              // Illuminate ONLY Mesh_0.003
-              if (child.name === 'Mesh_0.003') {
-                child.layers.enable(1);
-                if (child.material) {
-                  // Force it to glow from within so it bypasses metallic darkness
-                  child.material.emissive = new THREE.Color(0x553311); // Warm gold glow
-                  child.material.emissiveIntensity = 2.0;
-                }
-              }
-            }
-            if (child.isLight) {
-              child.intensity *= GLB_LIGHT_INTENSITY;
-              child.color.lerp(new THREE.Color(GLB_LIGHT_TINT), GLB_LIGHT_TINT_STRENGTH);
-            }
-          });
-
-          scene.add(model);
-
-          await import('./desk-book.js')
-            .then(({installDeskBook}) => installDeskBook(gltf, camera, renderer, section=>projectGallery.enter(section==='projects'?'bookshelf':'contact')))
-            .then(update => { updateDeskBook = update; })
-            .catch(error => console.warn('Desk book pages could not load.', error));
-
-          // The approved library is the site's project view. Deployment remains
-          // a separate step; local previews use this same navigation and code.
-          {
-            const { createProjectGallery } = await import('./project-enchanted-library.js');
-            const params = new URLSearchParams(location.search);
-            const selectedProject = params.has('contact')?'contact':params.get('projects');
-            projectGallery = await createProjectGallery({
-              scene, camera, renderer, controls, loader: gltfLoader,
-              initial: ['bookshelf', 'loom','contact'].includes(selectedProject) ? selectedProject : null,
-              onEnter() {
-                introActive = false;
-                sweepActive = false;
-                sweepTriggered = true;
-                document.getElementById('desk-navigation').hidden=true;
-                hintsEl.classList.remove('visible');
-                window.siteEntrance.arrived();
-              },
-              deskView,
-              onLeave(section) {
-                updateDeskBook?.restore(section==='contact'?'contact':'projects');
-                finishEntrance();
-              }
-            });
-          }
-
-          if (gltf.animations && gltf.animations.length > 0) {
-            console.log('[ANIM-DEBUG] creating mixer, clip count:', gltf.animations.length);
-            mixer = new THREE.AnimationMixer(model);
-            gltf.animations.forEach((clip, i) => {
-              const action = mixer.clipAction(clip);
-              action.play();
-              console.log('[ANIM-DEBUG] playing clip', i, clip.name,
-                'duration:', clip.duration, 'tracks:', clip.tracks.length);
-            });
-            console.log('[ANIM-DEBUG] mixer created, actions:', mixer._actions.length);
-          } else {
-            console.warn('[ANIM-DEBUG] NO ANIMATIONS in gltf.animations!',
-              'raw value:', gltf.animations);
-          }
-
-          // if adaptive quality is on and the perf tracker says this device
-          // can't handle the scene, adjust the firefly appearance
-          if (ENABLE_ADAPTIVE_QUALITY && adaptedQuality) {
-            const newCount = adaptedQuality.particles.fireflyCount;
-            if (newCount !== FIREFLY_COUNT && SHOW_FIREFLIES) {
-              deskFireflySize = newCount > 200 ? 0.12 : 0.08;
-              ffMat.opacity = newCount > 200 ? 0.7 : 0.4;
+      // force shadows on everything, kinda expensive but looks better
+      model.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          // Illuminate ONLY Mesh_0.003
+          if (child.name === 'Mesh_0.003') {
+            child.layers.enable(1);
+            if (child.material) {
+              // Force it to glow from within so it bypasses metallic darkness
+              child.material.emissive = new THREE.Color(0x553311); // Warm gold glow
+              child.material.emissiveIntensity = 2.0;
             }
           }
-
-          // Render the prepared model before reporting success.
-          renderer.render(scene, camera);
-          window.sceneLoader.complete(beginIntroAnimation);
-        } catch (error) {
-          window.sceneLoader.fail(error);
         }
-      },
-      (progress) => window.sceneLoader.progress(progress.loaded, progress.total),
-      (error) => window.sceneLoader.fail(error)
-    );
+        if (child.isLight) {
+          child.intensity *= GLB_LIGHT_INTENSITY;
+          child.color.lerp(new THREE.Color(GLB_LIGHT_TINT), GLB_LIGHT_TINT_STRENGTH);
+        }
+      });
+
+      scene.add(model);
+
+      if (desk) updateDeskBook = installDeskBook(gltf, camera, renderer,
+        section => projectGallery.enter(section === 'projects' ? 'bookshelf' : 'contact'), desk);
+
+      {
+        projectGallery = await createProjectGallery({
+          scene, camera, renderer, controls, loader: gltfLoader, initial,
+          onEnter() {
+            introActive = false;
+            sweepActive = false;
+            sweepTriggered = true;
+            document.getElementById('desk-navigation').hidden=true;
+            hintsEl.classList.remove('visible');
+            window.siteEntrance.arrived();
+          },
+          deskView,
+          onLeave(section) {
+            updateDeskBook?.restore(section==='contact'?'contact':'projects');
+            finishEntrance();
+          }
+        }, models, gallery);
+      }
+
+      if (gltf.animations.length) {
+        mixer = new THREE.AnimationMixer(model);
+        for (const clip of gltf.animations) mixer.clipAction(clip).play();
+      }
+
+      // if adaptive quality is on and the perf tracker says this device
+      // can't handle the scene, adjust the firefly appearance
+      if (ENABLE_ADAPTIVE_QUALITY && adaptedQuality) {
+        const newCount = adaptedQuality.particles.fireflyCount;
+        if (newCount !== FIREFLY_COUNT && SHOW_FIREFLIES) {
+          deskFireflySize = newCount > 200 ? 0.12 : 0.08;
+          ffMat.opacity = newCount > 200 ? 0.7 : 0.4;
+        }
+      }
+
+      // Draw the entrance once behind the opaque sparkle outro. Deep links
+      // still start their camera journey immediately, as before.
+      if (projectGallery.active) animate();
+      else projectGallery.render(0);
+      window.sceneLoader.complete(() => {
+        beginIntroAnimation();
+        if (!clock.running) animate();
+      });
+    }).catch(error => window.sceneLoader.fail(error));
 
     // ─── Intro camera dolly ───
     let introActive = false;
@@ -2644,21 +2645,9 @@
     // main loop
     const clock = new THREE.Clock();
 
-    let _animDebugCount = 0;
     function animate() {
-      requestAnimationFrame(animate);
       const delta = clock.getDelta();
-
-      if (mixer) {
-        mixer.update(delta);
-        if (_animDebugCount < 3) {
-          console.log('[ANIM-DEBUG] mixer.update tick', _animDebugCount,
-            'delta:', delta.toFixed(4),
-            'actions:', mixer._actions.length,
-            'time:', mixer.time.toFixed(3));
-          _animDebugCount++;
-        }
-      }
+      if (mixer) mixer.update(delta);
 
       // intro
       if (introActive) {
@@ -2708,10 +2697,10 @@
       if (SHOW_FIREFLIES) updateFireflies(clock.elapsedTime);
 
       updateDeskBook?.(delta, sweepTriggered && !sweepActive && !projectGallery?.active && !window.__devMode);
-      if (projectGallery) projectGallery.render(delta);
-      else renderer.render(scene, camera);
+      projectGallery.render(delta);
+      requestAnimationFrame(animate);
 
-      // debug prints
+      if (!window.__devMode && !window.__recording) return;
       const cp = camera.position;
       const ct = controls.target;
       const rot = camera.rotation;
@@ -2732,7 +2721,6 @@
         );
       }
     }
-    animate();
 
     // resize handler
     window.addEventListener('resize', () => {

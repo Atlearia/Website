@@ -220,13 +220,13 @@ export function makeBook(project,awardTemplates,{dimensions,quietBinding=false,b
   const hinge=new THREE.Group();hinge.name='FrontCoverHinge';group.add(hinge);
   const {width:w,height:h,thickness}=dimensions||bookDimensions(project);
   const leather=new THREE.MeshStandardMaterial({color:project.color,roughness:.83,metalness:0});
-  const paper=new THREE.MeshStandardMaterial({color:'#ded1b1',roughness:.93});
   const printed={...project,quietBinding,bindingLaurel,handcrafted};
   const gold=new THREE.MeshStandardMaterial({color:quietBinding?new THREE.Color(project.color).lerp(new THREE.Color('#847b67'),.32):project.gold,metalness:quietBinding?.08:.62,roughness:quietBinding?.88:.38,emissive:quietBinding?'#000000':project.gold,emissiveIntensity:quietBinding?0:.08});
-  const coverGeom=new RoundedBoxGeometry(w,h,.018,2,.009);
   let folio;
-  if(handcrafted){folio=createHandcraftedFolio({group,hinge,width:w,height:h,leather,leftMap:deferInk?undefined:folioTexture(printed,true,w,h),rightMap:deferInk?undefined:folioTexture(printed,false,w,h)});coverGeom.dispose();paper.dispose();}
+  if(handcrafted){folio=createHandcraftedFolio({group,hinge,width:w,height:h,leather,leftMap:deferInk?undefined:folioTexture(printed,true,w,h),rightMap:deferInk?undefined:folioTexture(printed,false,w,h)});}
   else{
+    const paper=new THREE.MeshStandardMaterial({color:'#ded1b1',roughness:.93});
+    const coverGeom=new RoundedBoxGeometry(w,h,.018,2,.009);
     mesh(group,coverGeom,leather,[w/2,0,-.043]);mesh(hinge,coverGeom,leather,[w/2,0,.043]);
     mesh(group,new RoundedBoxGeometry(w-.018,h-.022,.043,2,.004),paper,[w/2,0,-.012]);
     mesh(hinge,new RoundedBoxGeometry(w-.018,h-.022,.025,2,.004),paper,[w/2,0,.021]);
@@ -270,5 +270,6 @@ export function disposeBook(book){
   book.laurel?.dispose();
   const geometries=new Set(),materials=new Set(),textures=new Set();
   book.group.traverse(o=>{if(!o.isMesh)return;geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const key of ['map','emissiveMap','bumpMap','roughnessMap'])if(m[key])textures.add(m[key]);}});
+  book.folio?.release(geometries);
   geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());book.group.removeFromParent();
 }

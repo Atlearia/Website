@@ -57,9 +57,18 @@ export function createImmersiveReader({camera,onReturn,reduced,player,portrait})
   let u=x/768,v=1-y/1024;const left=i%2===0;if(left)u=1-u;
   const bow=.023*Math.pow(Math.sin(Math.PI*u),.8)-.004*Math.exp(-16*u)+.009*Math.pow(Math.max((u-.78)/.22,0),2)*Math.pow(Math.max((.18-v)/.18,0),2)+.0007*Math.sin(u*8+v*5)*Math.sin(Math.PI*u);
   const p=new T.Vector3(.010+.319*u,(v-.5)*.466,left?.012-bow-.001:.0065+bow+.001);
-  (left?book.hinge:book.group).localToWorld(p);p.project(camera);return{x:(p.x+1)*innerWidth/2,y:(1-p.y)*innerHeight/2};
+  p.applyMatrix4((left?book.hinge:book.group).matrixWorld).project(camera);return{x:(p.x+1)*innerWidth/2,y:(1-p.y)*innerHeight/2};
  }
- function layout(){if(root.hidden)return;book.group.updateWorldMatrix(true,true);for(const {el,a,i}of visibleActions){fitQuad(el,[[a.x,a.y],[a.x+a.w,a.y],[a.x+a.w,a.y+a.h],[a.x,a.y+a.h]].map(([x,y])=>surface(i,x,y)),a.w,a.h);el.style.visibility='visible';}}
+ function layout(){
+  if(root.hidden)return;
+  // The hinge's ancestors include the whole-book transform. Update this
+  // chain once, then reuse the two page transforms for every link corner.
+  book.hinge.updateWorldMatrix(true,false);
+  for(const {el,a,i} of visibleActions){
+   fitQuad(el,[[a.x,a.y],[a.x+a.w,a.y],[a.x+a.w,a.y+a.h],[a.x,a.y+a.h]].map(([x,y])=>surface(i,x,y)),a.w,a.h);
+   el.style.visibility='visible';
+  }
+ }
  // The same maps stay on the physical leaves from extraction through return.
  function hide(){
   if(!root.hidden)player.close();

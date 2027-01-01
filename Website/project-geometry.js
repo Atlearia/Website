@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fittedWallName } from './room-layout.mjs';
 
 // Fit the existing room wall, preserving its original atlas and lighting.
 // The wall remains the same persistent object during every camera transition.
 export function installLibraryAlcove(scene,asset){
-  const wall=scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Mesh1.003'))||scene.getObjectByName('Mesh1.003');
+  const wall=scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(fittedWallName))||scene.getObjectByName(fittedWallName);
   const fitted=asset.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('ENV-Library alcove shell'))||asset.getObjectByName('ENV-Library alcove shell');
   if(!wall?.isMesh||!fitted?.isMesh)throw Error('The library alcove wall could not be matched to the room.');
   scene.updateMatrixWorld(true);asset.updateMatrixWorld(true);
@@ -33,9 +34,12 @@ export function consolidate(root, clips) {
   for(const {anchor,material,meshes} of groups.values()) {
     if(meshes.length<2) continue;
     const inverse=anchor.matrixWorld.clone().invert();
+    // Keep Blender's shared vertices. Expanding every triangle corner before
+    // merging costs both memory and vertex shader work on the carved cabinet.
+    // Three requires matching index modes within a single batch.
+    const indexed=meshes.every(o=>o.geometry.index);
     const geometries=meshes.map(o=>{
-      let g=o.geometry.clone();
-      if(g.index)g=g.toNonIndexed();
+      const g=!indexed&&o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
       for(const name of Object.keys(g.attributes)) if(!['position','normal','uv'].includes(name))g.deleteAttribute(name);
       if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
       return g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse,o.matrixWorld));
