@@ -24,6 +24,7 @@ import {createContactFocus} from './library/contact-focus.js';
 import {createContact,preloadStandTextures} from './library/contact-scroll.js';
 import {createImmersiveReader} from './library/immersive-reader.js';
 import {bookMedia,playLabel} from './library/reading-content.mjs';
+import {betweenFrames,prepareGallery} from './library/gallery-warmup.mjs';
 import {createDemoPlayer} from './library/demo-player.js';
 
 import { SHELF_CAPACITY, cataloguePage, searchProjects } from './project-catalogue.mjs';
@@ -101,7 +102,7 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
   const compactShelf=matchMedia('(max-aspect-ratio: 4/5)');
   const touch=matchMedia('(pointer:coarse)');
   const player=createDemoPlayer();
-  const immersive=createImmersiveReader({camera,onReturn:()=>closeProject(),reduced,player,portrait:compactShelf});
+  const immersive=createImmersiveReader({camera,renderer,onReturn:()=>closeProject(),reduced,player,portrait:compactShelf});
   const ray=new THREE.Raycaster();ray.layers.set(2);const pointer=new THREE.Vector2();
   const cache=new Map(),books=[];let enchantment=null,spellTime=0,awardTime=0;
   for(const name of replacedRoomNodes){
@@ -141,12 +142,13 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
   function setHover(book){
     if(phase!=='idle'||key!=='bookshelf'||hovered===book)return;
     hovered=book;
+    immersive.predict(book?.project ?? null);
     controlsDirty=true;
     if(book)tooltip.innerHTML=`<span>${escapeHTML(book.project.event)}</span><strong>${escapeHTML(book.project.title)}</strong>${book.project.honor?`<span class="archive-caption-award">${laurelMark}${escapeHTML(book.project.honor.label)}</span>`:''}<small>${ui.dataset.input==='keyboard'?'Enter to open':'Click to open'} →</small>`;
     $('[data-eyebrow]').textContent=book?`${book.project.event}${book.project.year?' · '+book.project.year:''}`:filter==='all'?'SELECTED WORKS':categories.find(c=>c.id===filter).label.toUpperCase();
     announce(book?`${book.project.title} — ${book.project.subtitle}`:announcements.idle);updateControls();
   }
-  function closePanels(){collectionIndex.close();menu.hidden=true;menu.inert=true;index.hidden=true;cabinetCatalogue?.setOpen(false);cabinetCatalogue?.setHover(null);catalogue.setAttribute('aria-expanded','false');$('[data-index]').setAttribute('aria-expanded','false');controlsDirty=true;updateControls();}
+  function closePanels(){immersive.predict(null);collectionIndex.close();menu.hidden=true;menu.inert=true;index.hidden=true;cabinetCatalogue?.setOpen(false);cabinetCatalogue?.setHover(null);catalogue.setAttribute('aria-expanded','false');$('[data-index]').setAttribute('aria-expanded','false');controlsDirty=true;updateControls();}
   function showCatalogue(){if(key==='bookshelf'&&phase==='idle'&&!collectionIndex.dialog.open){
     closePanels();setHover(null);
     cabinetCatalogue.activate(()=>{if(active&&phase==='idle')collectionIndex.open(catalogue);},reduced.matches);
@@ -163,6 +165,7 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
     (focus||initial).focus({preventScroll:true});
   }
   function renderIndex(){
+    immersive.predict(null);
     const found=searchProjects(filterProjects(filter),$('#archive-search').value);
     $('[data-result-count]').textContent=found.length+(found.length===1?' project':' projects');
     $('.archive-search-label').textContent=filter==='all'?'Find a project':categories.find(c=>c.id===filter).label;
@@ -181,7 +184,10 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
         <small>${escapeHTML([event,year].filter(Boolean).join(' · '))}</small>
         ${honor?`<small class="archive-index-award">${escapeHTML(honor.label)}</small>`:''}</span>
       </button>`;
-      row.firstElementChild.onclick=()=>openProject(id,row.firstElementChild);
+      const entry=row.firstElementChild;
+      entry.onpointerenter=entry.onfocus=()=>immersive.predict(project);
+      entry.onpointerleave=entry.onblur=()=>immersive.predict(null);
+      entry.onclick=()=>openProject(id,entry);
       if(media){
         const play=document.createElement('button');
         play.dataset.demo=id;
@@ -580,10 +586,14 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
       else if(phase==='travelling'&&contact.progress===1)phase='idle';
       return;
     }
-    const dt=Math.min(delta,.05);immersive.update(dt);
+    const dt=Math.min(delta,.05);
+    // Keep the original poses and timings at low refresh rates. Limit catch-up
+    // when returning from a background tab rather than skipping a whole move.
+    const elapsed=Math.min(delta,.25);
+    immersive.update(dt);
     if(!reduced.matches)awardTime+=dt;
     for(const b of books)if(b.shown){b.laurel?.update({time:awardTime,hover:b.hover,reveal:b===selected?progress:0,reduced:reduced.matches,dissolve:b.spell?.dissolve.value||0});}
-    if(journey){if(journey.end)updateJourney(dt);return;}
+    if(journey){if(journey.end)updateJourney(elapsed);return;}
     if(cabinetCatalogue?.update(dt,reduced.matches)){
       controlsDirty=true;updateControls();
       if(cabinetCatalogue.progress===1&&!menu.hidden){menu.inert=false;menu.querySelector(`[data-filter="${filter}"]`).focus({preventScroll:true});announce('Choose a collection on the doors. Escape returns to your books.');}
@@ -593,8 +603,9 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
       }
     }
     if(phase==='opening'||phase==='closing'){
-      bookSpeed=THREE.MathUtils.damp(bookSpeed,phase==='opening'?1:-1,19,dt);
-      progress=clamp01(progress+bookSpeed*dt/(bookSpeed>0?1.85:1.55));
+      bookSpeed=THREE.MathUtils.damp(bookSpeed,phase==='opening'?1:-1,19,elapsed);
+      progress=clamp01(progress+bookSpeed*elapsed/(bookSpeed>0?1.85:1.55));
+      if(selected&&phase==='opening'&&progress>=.55)immersive.ensureReady();
       if(phase==='opening'&&progress===1)finishOpening();
       else if(phase==='closing'&&progress===0)finishClosing();
     }
@@ -623,6 +634,16 @@ export async function createProjectGallery({scene,camera,renderer,controls,loade
   }
   const api={
     get active(){return active;},enter,
+    prepareShelf(deskMoving){
+      // These materials render outside the lit scene. Compile them together
+      // without drawing a bloom pass or allocating its targets before use.
+      const effects=new THREE.Mesh(new THREE.BufferGeometry(),[
+        bloom.materialHighPassFilter,...bloom.separableBlurMaterials,
+        bloom.compositeMaterial,bloom.blendMaterial
+      ]);
+      prepareGallery({renderer,scene,camera,target:composer.readBuffer,effects,books,schedule:betweenFrames,
+        active:()=>active,moving:deskMoving});
+    },
     get distanceFromBook(){
       if(!active)return 0;
       if(journey)return smooth(journey.time/.56);

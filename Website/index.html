@@ -2684,6 +2684,11 @@
         }
       }
 
+      // Start parallel shader work before the first draw forces the driver
+      // to finish individual programs. Serial drivers use idle slices instead.
+      if (!initial || initial === 'bookshelf') {
+        projectGallery.prepareShelf(() => introActive || sweepActive || updateDeskBook?.isTurning());
+      }
       // Draw the entrance once behind the opaque sparkle outro. Deep links
       // still start their camera journey immediately, as before.
       if (projectGallery.active) animate();

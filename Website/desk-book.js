@@ -547,5 +547,6 @@ export function installDeskBook(gltf, camera, renderer, navigate, {surface, imag
     displayCurl();
   };
   update.restore=id=>{restoreFocus=id;};
+  update.isTurning=()=>!!turn;
   return update;
 }

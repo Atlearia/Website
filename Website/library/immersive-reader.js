@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {readingLeaves} from './reading-content.mjs';
-import {paintReadingLeaf} from './reading-ink.js';
+import {createReadingSpread} from './reading-ink.js';
 import {sideNavigation} from './reading-frame.mjs';
 
 // Transparent native links sit on the printed page, following its four corners.
@@ -11,15 +11,22 @@ function fitQuad(el,p,w,h){
  const a=p1.x-p0.x+g*p1.x,b=p3.x-p0.x+k*p3.x,d=p1.y-p0.y+g*p1.y,e=p3.y-p0.y+k*p3.y;
  el.style.width=w+'px';el.style.height=h+'px';el.style.transform=`matrix3d(${a/w},${d/w},0,${g/w},${b/h},${e/h},0,${k/h},0,0,1,0,${p0.x},${p0.y},0,1)`;
 }
-export function createImmersiveReader({camera,onReturn,reduced,player,portrait}){
+export function createImmersiveReader({camera,renderer,onReturn,reduced,player,portrait}){
  const root=document.createElement('section');root.className='immersive-reader';root.hidden=true;root.setAttribute('aria-label','Project overview');
  root.innerHTML='<div class="folio-actions"></div><div class="folio-accessible archive-sr-only"></div><nav class="folio-navigation" aria-label="Project overview controls"><button data-return>← Return book</button><div><button data-prev hidden>← Overview</button><span data-page role="status" aria-live="polite"></span><button data-next hidden>Details →</button></div><button data-edition hidden>Text edition</button><button data-focus>Focus a page</button></nav>';
  document.body.append(root);
  const $=s=>root.querySelector(s),actions=$('.folio-actions');
+ const spread=createReadingSpread(renderer);
+ let intent=null,intentAge=0,closing=false;
+ const lastHinge=new T.Matrix4(),lastBook=new T.Matrix4(),lastProjection=new T.Matrix4(),lastView=new T.Matrix4();
+ let layoutDirty=true,lastWidth,lastHeight;
  let currentOptions={};
  let book=null,leaves=[],ink=[],page=0,single=false,focus=0,pan=0,original=[],visibleActions=[],cornerMeshes=[];
  function visiblePages(){return single?[page]:[0,1];}
- function setMap(mesh,map){mesh.material.map=map;mesh.material.emissiveMap=map;mesh.material.needsUpdate=true;}
+ function setMap(mesh,map){
+  if(mesh.material.map===map&&mesh.material.emissiveMap===map)return;
+  mesh.material.map=map;mesh.material.emissiveMap=map;mesh.material.needsUpdate=true;
+ }
  function pageMesh(side){return book.folio.pages.find(m=>m.name.includes(side));}
  function positionNavigation(){
   const nav=$('.folio-navigation');
@@ -28,8 +35,20 @@ export function createImmersiveReader({camera,onReturn,reduced,player,portrait})
   else delete nav.dataset.side;
  }
  window.addEventListener('resize',positionNavigation);
- function bindPages(){setMap(pageMesh('left'),ink[0].map);setMap(pageMesh('right'),ink[1].map);cornerMeshes.forEach(m=>m.visible=!!leaves[0].media);}
+ function predict(project){
+  if(book||project===intent)return;
+  intent=project;intentAge=0;
+ }
+ function advance(force=false){
+  const pages=spread.step(force);
+  if(!pages||!book||ink.length)return;
+  ink=pages;
+  setMap(pageMesh('left'),ink[0].map);
+  setMap(pageMesh('right'),ink[1].map);
+ }
+ function ensureReady(){if(book)advance(true);}
  function rebuildActions(){
+  layoutDirty=true;
   positionNavigation();
   actions.replaceChildren();visibleActions=[];
   for(const i of visiblePages())for(const a of ink[i].actions){
@@ -73,6 +92,14 @@ export function createImmersiveReader({camera,onReturn,reduced,player,portrait})
   // The hinge's ancestors include the whole-book transform. Update this
   // chain once, then reuse the two page transforms for every link corner.
   book.hinge.updateWorldMatrix(true,false);
+  if(!layoutDirty&&lastWidth===innerWidth&&lastHeight===innerHeight&&
+     lastHinge.equals(book.hinge.matrixWorld)&&lastBook.equals(book.group.matrixWorld)&&
+     lastProjection.equals(camera.projectionMatrix)&&lastView.equals(camera.matrixWorldInverse))return;
+  layoutDirty=false;lastWidth=innerWidth;lastHeight=innerHeight;
+  lastHinge.copy(book.hinge.matrixWorld);
+  lastBook.copy(book.group.matrixWorld);
+  lastProjection.copy(camera.projectionMatrix);
+  lastView.copy(camera.matrixWorldInverse);
   for(const {el,a,i} of visibleActions){
    fitQuad(el,[[a.x,a.y],[a.x+a.w,a.y],[a.x+a.w,a.y+a.h],[a.x,a.y+a.h]].map(([x,y])=>surface(i,x,y)),a.w,a.h);
    el.style.visibility='visible';
@@ -80,6 +107,7 @@ export function createImmersiveReader({camera,onReturn,reduced,player,portrait})
  }
  // The same maps stay on the physical leaves from extraction through return.
  function hide(){
+  closing=true;
   if(!root.hidden)player.close();
   actions.replaceChildren();visibleActions=[];
   root.hidden=true;single=false;document.body.classList.remove('immersive-reading');
@@ -91,20 +119,20 @@ export function createImmersiveReader({camera,onReturn,reduced,player,portrait})
    cornerMeshes.forEach(m=>m.visible=!!book.project.video);
    book.reading=false;
   }
-  ink.forEach(p=>p.map.dispose());
+  intent=null;
   original=[];cornerMeshes=[];book=null;ink=[];leaves=[];focus=pan=0;
  }
  function printEdition(options){
   currentOptions=options;
   leaves=readingLeaves(book.project,options);
-  const old=ink;
-  ink=leaves.map((leaf,i)=>paintReadingLeaf(book.project,leaf,i));
-  bindPages();
-  old.forEach(p=>p.map.dispose());
+  ink=[];
+  spread.select(book.project,leaves);
+  cornerMeshes.forEach(m=>m.visible=!!leaves[0].media);
+  if(reduced.matches||!root.hidden)ensureReady();
   $('[data-edition]').textContent=options.edition==='text'?'Film edition':'Text edition';
  }
  function prepare(value,options={}){
-  close();book=value;book.reading=true;page=0;single=portrait.matches;
+  close();closing=false;book=value;book.reading=true;page=0;single=portrait.matches;
   $('[data-return]').textContent=options.fromIndex?'← Index':'← Return book';
   original=book.folio.pages.map(mesh=>({mesh,map:mesh.material.map}));
   book.group.traverse(m=>{if(m.name.includes('folio ·')&&m.name.includes('corner'))cornerMeshes.push(m);});
@@ -113,6 +141,7 @@ export function createImmersiveReader({camera,onReturn,reduced,player,portrait})
  function open(value){
   if(!root.hidden)return;
   if(book!==value)prepare(value);
+  closing=false;ensureReady();
   root.hidden=false;document.body.classList.add('immersive-reading');
   rebuildActions();$('[data-return]').focus({preventScroll:true});
  }
@@ -131,11 +160,22 @@ export function createImmersiveReader({camera,onReturn,reduced,player,portrait})
  });
  document.addEventListener('keydown',e=>{if(root.hidden||player.active||e.target instanceof HTMLInputElement)return;if((single&&['ArrowRight','ArrowLeft'].includes(e.key))||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape')onReturn();else navigate(e.key==='ArrowRight'?1:-1);}},true);
  return {
-  prepare,open,hide,close,navigate,layout,
+  predict,prepare,ensureReady,open,hide,close,navigate,layout,
   get active(){return !root.hidden;},
   get focus(){return focus;},get pan(){return pan;},get ink(){return ink;},
   update(dt){
-   const approach=(v,dest)=>reduced.matches?dest:T.MathUtils.damp(v,dest,12,dt);
+   if(!book){
+    if(!intent)return;
+    // Let a pointer pass across adjacent spines without printing every one.
+    const previous=intentAge;
+    intentAge+=dt;
+    if(intentAge<.1)return;
+    if(previous<.1)spread.select(intent,readingLeaves(intent));
+    spread.step();
+    return;
+   }
+   if(!closing||ink.length)advance();
+   const approach=(v,dest)=>reduced.matches||Math.abs(v-dest)<1e-8?dest:T.MathUtils.damp(v,dest,12,dt);
    focus=approach(focus,single?1:0);
    pan=approach(pan,single?(page?1:-1):0);
   }
